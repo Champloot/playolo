@@ -5,27 +5,33 @@ import 'package:path/path.dart' as p;
 
 import 'flac.dart';
 import 'id3.dart';
+import 'mp4.dart';
 import 'track_tags.dart';
 
 /// Единая точка чтения/записи тегов по расширению файла.
 class TagIO {
   static const audioExtensions = {
-    '.mp3', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wav', '.wma',
+    '.mp3', '.flac', '.m4a', '.m4b', '.aac', '.ogg', '.opus', '.wav', '.wma',
   };
 
   static bool isAudio(String path) => audioExtensions.contains(p.extension(path).toLowerCase());
 
+  static const _id3 = {'.mp3', '.aac'}; // ADTS-AAC хранит теги в ID3, как MP3
+  static const _mp4 = {'.m4a', '.m4b', '.mp4'};
+
   static bool canWrite(String path) {
     final e = p.extension(path).toLowerCase();
-    return e == '.mp3' || e == '.flac';
+    return _id3.contains(e) || _mp4.contains(e) || e == '.flac';
   }
 
   static TrackTags read(String path) {
     final ext = p.extension(path).toLowerCase();
-    if (ext != '.mp3' && ext != '.flac') return TrackTags.empty;
+    if (!canWrite(path)) return TrackTags.empty;
     final f = File(path).openSync();
     try {
-      return ext == '.mp3' ? Id3.readFile(f) : Flac.readFile(f);
+      if (_id3.contains(ext)) return Id3.readFile(f);
+      if (_mp4.contains(ext)) return Mp4.readFile(f);
+      return Flac.readFile(f);
     } catch (_) {
       return TrackTags.empty;
     } finally {
@@ -38,7 +44,8 @@ class TagIO {
     try {
       final f = File(path).openSync();
       try {
-        if (ext == '.mp3') {
+        if (_mp4.contains(ext)) return Mp4.readCoverFile(f);
+        if (_id3.contains(ext)) {
           final head = f.readSync(10);
           if (head.length < 10 || head[0] != 0x49 || head[1] != 0x44 || head[2] != 0x33) return null;
           final size = (head[6] & 0x7f) << 21 | (head[7] & 0x7f) << 14 | (head[8] & 0x7f) << 7 | (head[9] & 0x7f);
@@ -82,9 +89,10 @@ class TagIO {
     final src = File(path);
     final bytes = await src.readAsBytes();
     final Uint8List out = switch (ext) {
-      '.mp3' => Id3.rebuild(bytes, update),
+      _ when _id3.contains(ext) => Id3.rebuild(bytes, update),
+      _ when _mp4.contains(ext) => Mp4.rebuild(bytes, update),
       '.flac' => Flac.rebuild(bytes, update),
-      _ => throw UnsupportedError('Редактирование тегов пока только для MP3 и FLAC'),
+      _ => throw UnsupportedError('Редактирование тегов пока только для MP3, AAC/M4A и FLAC'),
     };
     final tmp = File(p.join(p.dirname(path), '.${p.basename(path)}.playolo.tmp'));
     await tmp.writeAsBytes(out, flush: true);

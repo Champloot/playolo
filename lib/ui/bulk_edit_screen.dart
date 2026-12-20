@@ -94,7 +94,7 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text('Пустое поле — оставить как есть у каждого трека.'),
-          if (skipped > 0) Text('Пропущено (не MP3/FLAC): $skipped'),
+          if (skipped > 0) Text('Пропущено (формат без поддержки тегов): $skipped'),
           const SizedBox(height: 16),
           for (final (k, label) in [
             ('artist', 'Исполнитель'),

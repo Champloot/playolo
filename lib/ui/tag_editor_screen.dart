@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../core/tags/junk_cleaner.dart';
 import '../core/tags/tag_io.dart';
@@ -191,13 +192,18 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
-  Widget _field(String key, String label, {TextInputType? kb}) => Padding(
+  Widget _field(String key, String label, {TextInputType? kb, String? hint}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: _c[key],
           enabled: _writable,
           keyboardType: kb,
-          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            floatingLabelBehavior: hint != null ? FloatingLabelBehavior.always : null,
+            border: const OutlineInputBorder(),
+          ),
         ),
       );
 
@@ -254,7 +260,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                     const Card(
                       child: Padding(
                         padding: EdgeInsets.all(12),
-                        child: Text('Редактирование тегов пока поддерживается для MP3 и FLAC.'),
+                        child: Text('Редактирование тегов пока поддерживается для MP3, AAC/M4A и FLAC.'),
                       ),
                     ),
                   const SizedBox(height: 12),
@@ -275,7 +281,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                       ],
                     ),
                   if (orig.hasCover) const SizedBox(height: 16),
-                  _field('title', 'Название'),
+                  _field('title', 'Название', hint: p.basenameWithoutExtension(widget.path)),
                   _field('artist', 'Исполнитель'),
                   _field('album', 'Альбом'),
                   _field('albumArtist', 'Исполнитель альбома'),
