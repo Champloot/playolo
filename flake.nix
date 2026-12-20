@@ -15,7 +15,7 @@
       };
       buildToolsVersion = "36.0.0";
       android = pkgs.androidenv.composeAndroidPackages {
-        platformVersions = [ "34" "35" "36" ];
+        platformVersions = [ "35" "36" "37" ];
         buildToolsVersions = [ buildToolsVersion "35.0.0" ];
         includeNDK = true;
         ndkVersions = [ "28.2.13676358" ]; # = flutter.ndkVersion

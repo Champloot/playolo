@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.champloot.playolo"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // permission_handler_android требует 37+
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
