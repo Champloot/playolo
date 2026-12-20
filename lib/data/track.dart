@@ -15,19 +15,25 @@ class Track {
   String get folder => p.dirname(path);
 
   String get title => tags.title ?? p.basenameWithoutExtension(path);
+
+  /// То, что показывается крупно: «Группа», если заполнена, иначе название.
+  String get displayTitle => tags.grouping ?? title;
   String get artist => tags.artist ?? 'Неизвестный исполнитель';
   String get album => tags.album ?? 'Без альбома';
   String get albumArtist => tags.albumArtist ?? artist;
   String get albumKey => '$albumArtist\u0000$album';
 
   String get subtitle {
-    final parts = [tags.artist, tags.album].whereType<String>();
+    // С «Группой» официальное название уходит во вторую строку.
+    final parts = [if (tags.grouping != null) title, tags.artist, if (tags.grouping == null) tags.album]
+        .whereType<String>();
     return parts.isEmpty ? fileName : parts.join(' • ');
   }
 
   /// Строка для поиска: все теги + имя файла, в нижнем регистре, ё→е.
   late final String haystack = normalize([
     tags.title,
+    tags.grouping,
     tags.artist,
     tags.album,
     tags.albumArtist,
@@ -55,6 +61,6 @@ class Track {
     if (d != 0) return d;
     final t = (a.tags.trackNo ?? 9999).compareTo(b.tags.trackNo ?? 9999);
     if (t != 0) return t;
-    return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    return a.displayTitle.toLowerCase().compareTo(b.displayTitle.toLowerCase());
   }
 }

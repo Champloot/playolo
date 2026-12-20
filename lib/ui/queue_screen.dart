@@ -30,9 +30,9 @@ class QueueScreen extends StatelessWidget {
               return ListTile(
                 key: ValueKey('$i:${t.path}'),
                 leading: active ? Icon(Icons.graphic_eq, color: cs.primary) : Text('${pos + 1}'),
-                title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: active ? TextStyle(color: cs.primary, fontWeight: FontWeight.w600) : null),
-                subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(t.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
                 onTap: () => h.skipToQueueItem(i),
                 trailing: IconButton(
                   icon: const Icon(Icons.close),

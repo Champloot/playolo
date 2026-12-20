@@ -42,9 +42,9 @@ class MiniPlayer extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w600)),
-                              Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              Text(t.tags.grouping != null ? '${t.title} • ${t.artist}' : t.artist, maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.bodySmall),
                             ],
                           ),

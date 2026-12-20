@@ -23,6 +23,10 @@ class CoverArt {
 /// Нормализованный набор тегов, общий для MP3 (ID3) и FLAC (Vorbis comments).
 class TrackTags {
   final String? title;
+
+  /// «Группа» (TIT1 / ©grp / GROUPING): подпись вроде «Bleach — Opening 2».
+  /// Если заполнена, в списках показывается вместо названия.
+  final String? grouping;
   final String? artist;
   final String? album;
   final String? albumArtist;
@@ -37,6 +41,7 @@ class TrackTags {
 
   const TrackTags({
     this.title,
+    this.grouping,
     this.artist,
     this.album,
     this.albumArtist,
@@ -55,6 +60,7 @@ class TrackTags {
   /// Значение `''` в [copyWith] означает «очистить поле».
   TrackTags copyWith({
     String? title,
+    String? grouping,
     String? artist,
     String? album,
     String? albumArtist,
@@ -71,6 +77,7 @@ class TrackTags {
         next == null ? old : (next.trim().isEmpty ? null : next);
     return TrackTags(
       title: pick(title, this.title),
+      grouping: pick(grouping, this.grouping),
       artist: pick(artist, this.artist),
       album: pick(album, this.album),
       albumArtist: pick(albumArtist, this.albumArtist),
@@ -91,6 +98,7 @@ class TrackTags {
 
   Map<String, dynamic> toJson() => {
         if (title != null) 'title': title,
+        if (grouping != null) 'grp': grouping,
         if (artist != null) 'artist': artist,
         if (album != null) 'album': album,
         if (albumArtist != null) 'albumArtist': albumArtist,
@@ -105,6 +113,7 @@ class TrackTags {
 
   factory TrackTags.fromJson(Map<String, dynamic> j) => TrackTags(
         title: j['title'] as String?,
+        grouping: j['grp'] as String?,
         artist: j['artist'] as String?,
         album: j['album'] as String?,
         albumArtist: j['albumArtist'] as String?,
@@ -126,6 +135,11 @@ class TagUpdate {
   /// Удалить встроенную обложку.
   final bool removeCover;
 
+  /// Новая обложка (заменяет старую).
+  final CoverArt? newCover;
+
   const TagUpdate(this.tags,
-      {this.removeExtras = const {}, this.removeCover = false});
+      {this.removeExtras = const {}, this.removeCover = false, this.newCover});
+
+  bool get dropOldCover => removeCover || newCover != null;
 }

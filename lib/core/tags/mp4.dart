@@ -26,13 +26,13 @@ class Mp4 {
 
   static const _labels = {
     '©too': 'Кодировщик', '©enc': 'Кем закодировано', '©wrt': 'Композитор',
-    '©grp': 'Группа', 'cprt': 'Copyright', 'desc': 'Описание', 'ldes': 'Описание',
+    'cprt': 'Copyright', 'desc': 'Описание', 'ldes': 'Описание',
     'tmpo': 'BPM', 'cpil': 'Сборник', 'pgap': 'Без паузы', 'rtng': 'Рейтинг',
     'soar': 'Сортировка исполнителя', 'sonm': 'Сортировка названия', 'soal': 'Сортировка альбома',
     'purd': 'Дата покупки', 'apID': 'Аккаунт', 'stik': 'Тип медиа',
   };
 
-  static const _managed = {'©nam', '©ART', '©alb', 'aART', '©gen', 'gnre', '©day', 'trkn', 'disk', '©cmt', '©lyr'};
+  static const _managed = {'©nam', '©grp', '©ART', '©alb', 'aART', '©gen', 'gnre', '©day', 'trkn', 'disk', '©cmt', '©lyr'};
 
   static String _type(List<int> b, int o) => latin1.decode(b.sublist(o, o + 4));
   static Uint8List _typeBytes(String t) => Uint8List.fromList(latin1.encode(t));
@@ -149,6 +149,7 @@ class Mp4 {
     if (year != null && year.length > 4 && RegExp(r'^\d{4}').hasMatch(year)) year = year.substring(0, 4);
     return TrackTags(
       title: m['©nam'],
+      grouping: m['©grp'],
       artist: m['©ART'],
       album: m['©alb'],
       albumArtist: m['aART'],
@@ -249,6 +250,7 @@ class Mp4 {
     }
 
     text('©nam', t.title);
+    text('©grp', t.grouping);
     text('©ART', t.artist);
     text('©alb', t.album);
     text('aART', t.albumArtist);
@@ -265,11 +267,13 @@ class Mp4 {
       for (var i = 0; i < items.length; i++) {
         final it = items[i];
         if (_managed.contains(it.type)) continue;
-        if (it.type == 'covr' && u.removeCover) continue;
+        if (it.type == 'covr' && u.dropOldCover) continue;
         if (u.removeExtras.contains('${it.type}#$i')) continue;
         ilst.add(Uint8List.sublistView(file, it.start, it.end));
       }
     }
+    final nc = u.newCover;
+    if (nc != null) ilst.add(_dataItem('covr', nc.mime.contains('png') ? 14 : 13, nc.data));
     final newIlst = _box('ilst', ilst.takeBytes());
 
     // --- новый meta (hdlr сохраняем, если был)

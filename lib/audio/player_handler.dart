@@ -151,8 +151,8 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   MediaItem _item(Track t, {Uri? art}) => MediaItem(
         id: t.path,
-        title: t.title,
-        artist: t.tags.artist,
+        title: t.displayTitle,
+        artist: t.tags.grouping != null ? [t.title, t.tags.artist].whereType<String>().join(' — ') : t.tags.artist,
         album: t.tags.album,
         duration: t.path == current.value?.path ? player.duration : null,
         artUri: art,

@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +9,7 @@ import 'package:path/path.dart' as p;
 import '../core/tags/junk_cleaner.dart';
 import '../core/tags/tag_io.dart';
 import '../core/tags/track_tags.dart';
+import '../data/track.dart';
 import '../services.dart';
 import 'widgets/cover_image.dart';
 
@@ -23,11 +27,12 @@ class TagEditorScreen extends StatefulWidget {
 class _TagEditorScreenState extends State<TagEditorScreen> {
   TrackTags? _orig;
   final _c = <String, TextEditingController>{
-    for (final k in ['title', 'artist', 'album', 'albumArtist', 'genre', 'year', 'track', 'disc', 'comment', 'lyrics'])
+    for (final k in ['title', 'grouping', 'artist', 'album', 'albumArtist', 'genre', 'year', 'track', 'disc', 'comment', 'lyrics'])
       k: TextEditingController(),
   };
   final _removeExtras = <String>{};
   bool _removeCover = false;
+  CoverArt? _newCover;
   bool _saving = false;
   bool _dirty = false;
   final _lyricsFocus = FocusNode();
@@ -77,6 +82,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     // Нет тега — подставляем имя файла настоящим текстом, чтобы его можно было
     // скопировать и раскидать по полям.
     _c['title']!.text = t.title ?? p.basenameWithoutExtension(widget.path);
+    _c['grouping']!.text = t.grouping ?? '';
     _c['artist']!.text = t.artist ?? '';
     _c['album']!.text = t.album ?? '';
     _c['albumArtist']!.text = t.albumArtist ?? '';
@@ -96,6 +102,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
 
     return TrackTags(
       title: v('title'),
+      grouping: v('grouping'),
       artist: v('artist'),
       album: v('album'),
       albumArtist: v('albumArtist'),
@@ -175,7 +182,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await TagIO.write(widget.path, TagUpdate(_current(), removeExtras: _removeExtras, removeCover: _removeCover));
+      await TagIO.write(widget.path, TagUpdate(_current(), removeExtras: _removeExtras, removeCover: _removeCover, newCover: _newCover));
       await Services.library.refresh(widget.path);
       final t = Services.library.byPath(widget.path);
       if (t != null) Services.player.trackUpdated(t);
@@ -188,6 +195,87 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _pickCover() async {
+    final f = await FilePicker.pickFile(type: FileType.image);
+    if (f == null) return;
+    try {
+      final cover = await _prepareCover(await f.readAsBytes());
+      setState(() {
+        _newCover = cover;
+        _removeCover = false;
+        _dirty = true;
+      });
+    } catch (e) {
+      _snack('Не удалось открыть картинку: $e');
+    }
+  }
+
+  /// JPEG/PNG до ~1 МБ кладём как есть. Остальное (большие фото, WebP, HEIC)
+  /// уменьшаем до 1000 px по ширине и сохраняем в PNG — это понимают все плееры.
+  static Future<CoverArt> _prepareCover(Uint8List b) async {
+    final isPng = b.length > 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
+    final isJpeg = b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
+    if ((isPng || isJpeg) && b.length <= 1024 * 1024) {
+      return CoverArt(isPng ? 'image/png' : 'image/jpeg', b);
+    }
+    final probe = await ui.instantiateImageCodec(b);
+    final first = (await probe.getNextFrame()).image;
+    final w = first.width;
+    first.dispose();
+    final codec = await ui.instantiateImageCodec(b, targetWidth: w > 1000 ? 1000 : null);
+    final img = (await codec.getNextFrame()).image;
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
+    return CoverArt('image/png', png!.buffer.asUint8List());
+  }
+
+  Widget _coverRow(TrackTags orig, Track? track) {
+    final hasAny = _newCover != null || (orig.hasCover && !_removeCover);
+    Widget preview;
+    if (_newCover != null) {
+      preview = ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.memory(_newCover!.data, width: 96, height: 96, fit: BoxFit.cover, cacheWidth: 288),
+      );
+    } else {
+      preview = Opacity(opacity: _removeCover ? 0.3 : 1, child: CoverImage(track: orig.hasCover ? track : null, size: 96));
+    }
+    return Row(
+      children: [
+        preview,
+        const SizedBox(width: 16),
+        if (_writable)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextButton.icon(
+                  onPressed: _pickCover,
+                  icon: const Icon(Icons.image_outlined),
+                  label: Text(hasAny ? 'Заменить обложку' : 'Добавить обложку'),
+                ),
+                if (_newCover != null)
+                  TextButton.icon(
+                    onPressed: () => setState(() => _newCover = null),
+                    icon: const Icon(Icons.undo),
+                    label: const Text('Отменить замену'),
+                  )
+                else if (orig.hasCover)
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      _removeCover = !_removeCover;
+                      _dirty = true;
+                    }),
+                    icon: Icon(_removeCover ? Icons.undo : Icons.delete_outline),
+                    label: Text(_removeCover ? 'Оставить обложку' : 'Удалить обложку'),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   void _snack(String s) {
@@ -261,24 +349,23 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                       ),
                     ),
                   const SizedBox(height: 12),
-                  if (orig.hasCover)
-                    Row(
-                      children: [
-                        Opacity(opacity: _removeCover ? 0.3 : 1, child: CoverImage(track: track, size: 96)),
-                        const SizedBox(width: 16),
-                        if (_writable)
-                          TextButton.icon(
-                            onPressed: () => setState(() {
-                              _removeCover = !_removeCover;
-                              _dirty = true;
-                            }),
-                            icon: Icon(_removeCover ? Icons.undo : Icons.delete_outline),
-                            label: Text(_removeCover ? 'Оставить обложку' : 'Удалить обложку'),
-                          ),
-                      ],
-                    ),
-                  if (orig.hasCover) const SizedBox(height: 16),
+                  _coverRow(orig, track),
+                  const SizedBox(height: 16),
                   _field('title', 'Название'),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextField(
+                      controller: _c['grouping'],
+                      enabled: _writable,
+                      decoration: const InputDecoration(
+                        labelText: 'Группа — подпись в списках',
+                        helperText: 'Например «Bleach — Opening 2». Показывается вместо названия, '
+                            'а название остаётся в файле и видно второй строкой.',
+                        helperMaxLines: 3,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
                   _field('artist', 'Исполнитель'),
                   _field('album', 'Альбом'),
                   _field('albumArtist', 'Исполнитель альбома'),

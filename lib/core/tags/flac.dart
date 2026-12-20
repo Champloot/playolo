@@ -26,7 +26,7 @@ class Flac {
   static const _picture = 6;
 
   static const _fieldKeys = {
-    'TITLE', 'ARTIST', 'ALBUM', 'ALBUMARTIST', 'ALBUM ARTIST', 'GENRE', 'DATE', 'YEAR',
+    'TITLE', 'GROUPING', 'ARTIST', 'ALBUM', 'ALBUMARTIST', 'ALBUM ARTIST', 'GENRE', 'DATE', 'YEAR',
     'TRACKNUMBER', 'TRACKTOTAL', 'TOTALTRACKS', 'DISCNUMBER', 'DISCTOTAL', 'TOTALDISCS',
     'COMMENT', 'DESCRIPTION', 'LYRICS', 'UNSYNCEDLYRICS',
   };
@@ -123,6 +123,7 @@ class Flac {
     }
     return TrackTags(
       title: m['TITLE'],
+      grouping: m['GROUPING'],
       artist: m['ARTIST'],
       album: m['ALBUM'],
       albumArtist: m['ALBUMARTIST'] ?? m['ALBUM ARTIST'],
@@ -206,7 +207,7 @@ class Flac {
         final (k, v) = cs[i];
         if (_fieldKeys.contains(k)) continue;
         if (u.removeExtras.contains('$k#$i')) continue;
-        if (k == 'METADATA_BLOCK_PICTURE' && u.removeCover) continue;
+        if (k == 'METADATA_BLOCK_PICTURE' && u.dropOldCover) continue;
         keep.add((k, v));
       }
     }
@@ -217,6 +218,7 @@ class Flac {
     }
 
     add('TITLE', t.title);
+    add('GROUPING', t.grouping);
     add('ARTIST', t.artist);
     add('ALBUM', t.album);
     add('ALBUMARTIST', t.albumArtist);
@@ -250,11 +252,24 @@ class Flac {
     final blocks = <_Block>[];
     for (final b in p.blocks) {
       if (b.type == _vorbisComment || b.type == _padding) continue;
-      if (b.type == _picture && u.removeCover) continue;
+      if (b.type == _picture && u.dropOldCover) continue;
       blocks.add(b);
     }
     // STREAMINFO обязан быть первым; комментарии — сразу за ним.
     blocks.insert(blocks.isEmpty ? 0 : 1, _Block(_vorbisComment, vc.toBytes()));
+    final nc = u.newCover;
+    if (nc != null) {
+      final pic = BytesBuilder();
+      void be32(int v) => pic.add([v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255]);
+      be32(3); // передняя обложка
+      be32(nc.mime.length);
+      pic.add(nc.mime.codeUnits);
+      be32(0); // описание
+      be32(0); be32(0); be32(0); be32(0); // ширина, высота, глубина, цвета — 0 = неизвестно
+      be32(nc.data.length);
+      pic.add(nc.data);
+      blocks.insert(2.clamp(0, blocks.length), _Block(_picture, pic.toBytes()));
+    }
     blocks.add(_Block(_padding, Uint8List(4096)));
 
     final out = BytesBuilder(copy: false)..add('fLaC'.codeUnits);

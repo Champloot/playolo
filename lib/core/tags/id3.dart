@@ -38,7 +38,7 @@ class Id3 {
 
   /// Кадры, которыми управляет редактор напрямую.
   static const managed = {
-    'TIT2', 'TPE1', 'TALB', 'TPE2', 'TCON', 'TYER', 'TDRC', 'TRCK', 'TPOS',
+    'TIT2', 'TIT1', 'TPE1', 'TALB', 'TPE2', 'TCON', 'TYER', 'TDRC', 'TRCK', 'TPOS',
   };
 
   /// Кадры v2.4, которых нет в v2.3: при перезаписи выбрасываем
@@ -50,7 +50,7 @@ class Id3 {
     'TCOM': 'Композитор', 'TPE3': 'Дирижёр', 'TOPE': 'Исходный исполнитель',
     'TSSE': 'Кодировщик', 'TBPM': 'BPM', 'TKEY': 'Тональность',
     'TLAN': 'Язык', 'TMED': 'Носитель', 'TSRC': 'ISRC',
-    'TIT1': 'Группа', 'TIT3': 'Подзаголовок', 'TOAL': 'Исходный альбом',
+    'TIT3': 'Подзаголовок', 'TOAL': 'Исходный альбом',
     'TSOA': 'Сортировка альбома', 'TSOP': 'Сортировка исполнителя',
     'TSOT': 'Сортировка названия', 'TCMP': 'Сборник',
     'WOAR': 'Сайт исполнителя', 'WOAS': 'Сайт источника', 'WCOM': 'Сайт покупки',
@@ -343,7 +343,7 @@ class Id3 {
   static String? _v1Genre(int n) => n >= 0 && n < v1Genres.length ? v1Genres[n] : null;
 
   static TrackTags tagsFrom(Id3Parsed? p, Uint8List? v1) {
-    String? title, artist, album, albumArtist, genre, year, track, disc, comment, lyrics;
+    String? title, grouping, artist, album, albumArtist, genre, year, track, disc, comment, lyrics;
     var hasCover = false;
     final extras = <ExtraField>[];
     if (p != null) {
@@ -357,6 +357,8 @@ class Id3 {
         switch (f.id) {
           case 'TIT2':
             title ??= textOf(f);
+          case 'TIT1':
+            grouping ??= textOf(f);
           case 'TPE1':
             artist ??= textOf(f);
           case 'TALB':
@@ -443,6 +445,7 @@ class Id3 {
     }
     return TrackTags(
       title: title,
+      grouping: grouping,
       artist: artist,
       album: album,
       albumArtist: albumArtist,
@@ -537,6 +540,7 @@ class Id3 {
     }
 
     text('TIT2', t.title);
+    text('TIT1', t.grouping);
     text('TPE1', t.artist);
     text('TALB', t.album);
     text('TPE2', t.albumArtist);
@@ -559,7 +563,7 @@ class Id3 {
         if (managed.contains(f.id) || _drop24.contains(f.id)) continue;
         if (f.opaque || u.removeExtras.contains(key)) continue;
         if (f.id == 'APIC') {
-          if (!u.removeCover) out.add(('APIC', f.data));
+          if (!u.dropOldCover) out.add(('APIC', f.data));
           continue;
         }
         if (f.id == 'COMM') {
@@ -576,6 +580,16 @@ class Id3 {
         }
         out.add((f.id, f.data));
       }
+    }
+
+    final nc = u.newCover;
+    if (nc != null) {
+      out.add(('APIC', (BytesBuilder()
+            ..addByte(0)
+            ..add(nc.mime.codeUnits)
+            ..add([0, 3, 0]) // терминатор mime, тип «передняя обложка», пустое описание
+            ..add(nc.data))
+          .toBytes()));
     }
 
     final body = BytesBuilder();

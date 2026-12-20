@@ -101,7 +101,7 @@ class Library extends ChangeNotifier {
   }
 
   void _rebuild() {
-    tracks.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    tracks.sort((a, b) => a.displayTitle.toLowerCase().compareTo(b.displayTitle.toLowerCase()));
     _byPath
       ..clear()
       ..addEntries(tracks.map((t) => MapEntry(t.path, t)));

@@ -34,7 +34,7 @@ class TrackTile extends StatelessWidget {
         final cs = Theme.of(context).colorScheme;
         return ListTile(
           leading: leading ?? CoverImage(track: track),
-          title: Text(track.title,
+          title: Text(track.displayTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: playing ? TextStyle(color: cs.primary, fontWeight: FontWeight.w600) : null),
@@ -66,7 +66,7 @@ Future<void> showTrackActions(BuildContext context, Track t, {(String, VoidCallb
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(t.path, maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
             const Divider(height: 1),

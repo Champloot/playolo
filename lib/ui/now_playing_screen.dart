@@ -89,7 +89,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           ),
                   ),
                   const SizedBox(height: 16),
-                  Text(t.title, style: text.titleLarge, maxLines: 2, textAlign: TextAlign.center,
+                  Text(t.displayTitle, style: text.titleLarge, maxLines: 2, textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(t.subtitle, style: text.bodyMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
