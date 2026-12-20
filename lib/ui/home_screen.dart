@@ -81,7 +81,8 @@ class HomeScreen extends StatelessWidget {
                 ),
               );
             }
-            return const TabBarView(children: [
+            // Без const: иначе после пересканирования Flutter не перерисует вкладки.
+            return TabBarView(children: [
               _TracksTab(),
               _ArtistsTab(),
               _AlbumsTab(),
