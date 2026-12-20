@@ -74,7 +74,9 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
   }
 
   void _fill(TrackTags t) {
-    _c['title']!.text = t.title ?? '';
+    // Нет тега — подставляем имя файла настоящим текстом, чтобы его можно было
+    // скопировать и раскидать по полям.
+    _c['title']!.text = t.title ?? p.basenameWithoutExtension(widget.path);
     _c['artist']!.text = t.artist ?? '';
     _c['album']!.text = t.album ?? '';
     _c['albumArtist']!.text = t.albumArtist ?? '';
@@ -192,18 +194,13 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
-  Widget _field(String key, String label, {TextInputType? kb, String? hint}) => Padding(
+  Widget _field(String key, String label, {TextInputType? kb}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: TextField(
           controller: _c[key],
           enabled: _writable,
           keyboardType: kb,
-          decoration: InputDecoration(
-            labelText: label,
-            hintText: hint,
-            floatingLabelBehavior: hint != null ? FloatingLabelBehavior.always : null,
-            border: const OutlineInputBorder(),
-          ),
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
         ),
       );
 
@@ -281,7 +278,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                       ],
                     ),
                   if (orig.hasCover) const SizedBox(height: 16),
-                  _field('title', 'Название', hint: p.basenameWithoutExtension(widget.path)),
+                  _field('title', 'Название'),
                   _field('artist', 'Исполнитель'),
                   _field('album', 'Альбом'),
                   _field('albumArtist', 'Исполнитель альбома'),
