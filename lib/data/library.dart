@@ -38,6 +38,8 @@ class Library extends ChangeNotifier {
   Map<String, List<Track>> artists = {};
   Map<String, AlbumGroup> albums = {};
   Map<String, List<Track>> byFolder = {};
+  Map<String, List<Track>> genres = {};
+  static const noGenre = 'Без жанра';
   final Map<String, Track> _byPath = {};
 
   Future<void> init() async {
@@ -106,10 +108,16 @@ class Library extends ChangeNotifier {
     final ar = <String, List<Track>>{};
     final al = <String, AlbumGroup>{};
     final fo = <String, List<Track>>{};
+    final ge = <String, List<Track>>{};
     for (final t in tracks) {
       ar.putIfAbsent(t.artist, () => []).add(t);
       al.putIfAbsent(t.albumKey, () => AlbumGroup(t.album, t.albumArtist, [])).tracks.add(t);
       fo.putIfAbsent(t.folder, () => []).add(t);
+      // Несколько жанров в одном теге («Anime; Rock») — трек попадает в каждый.
+      final gs = (t.tags.genre ?? '').split(';').map((g) => g.trim()).where((g) => g.isNotEmpty).toSet();
+      for (final g in gs.isEmpty ? {noGenre} : gs) {
+        ge.putIfAbsent(g, () => []).add(t);
+      }
     }
     for (final a in al.values) {
       a.tracks.sort(Track.compareInAlbum);
@@ -123,6 +131,8 @@ class Library extends ChangeNotifier {
     int byName(String a, String b) => a.toLowerCase().compareTo(b.toLowerCase());
     artists = Map.fromEntries(ar.entries.toList()..sort((a, b) => byName(a.key, b.key)));
     albums = Map.fromEntries(al.entries.toList()..sort((a, b) => byName(a.value.title, b.value.title)));
+    genres = Map.fromEntries(ge.entries.toList()
+      ..sort((a, b) => a.key == noGenre ? 1 : b.key == noGenre ? -1 : byName(a.key, b.key)));
     byFolder = Map.fromEntries(fo.entries.toList()..sort((a, b) => byName(a.key, b.key)));
   }
 

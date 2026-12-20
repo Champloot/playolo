@@ -1,13 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
-import '../core/tags/tag_io.dart';
+import '../data/cover_cache.dart';
 import '../data/track.dart';
 
 /// Воспроизведение: just_audio + audio_service (фон, уведомление,
@@ -22,8 +19,6 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Текущий трек для UI.
   final current = ValueNotifier<Track?>(null);
 
-  final Future<Directory> _coverDir = getTemporaryDirectory()
-      .then((d) => Directory(p.join(d.path, 'covers'))..createSync(recursive: true));
 
   PlayerHandler() {
     player.playbackEventStream.listen(_broadcast, onError: (_) {});
@@ -182,18 +177,8 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<Uri?> _artFor(Track t) async {
-    if (!t.tags.hasCover) return null;
-    try {
-      final cover = await compute(TagIO.readCover, t.path);
-      if (cover == null) return null;
-      final ext = cover.mime.contains('png') ? 'png' : 'jpg';
-      final name = '${t.path.hashCode.toUnsigned(32)}_${t.modified}.$ext';
-      final f = File(p.join((await _coverDir).path, name));
-      if (!f.existsSync()) await f.writeAsBytes(cover.data);
-      return Uri.file(f.path);
-    } catch (_) {
-      return null;
-    }
+    final path = await CoverCache.instance.pathFor(t);
+    return path == null ? null : Uri.file(path);
   }
 
   void _broadcast(PlaybackEvent e) {

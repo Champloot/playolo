@@ -174,7 +174,6 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     try {
       await TagIO.write(widget.path, TagUpdate(_current(), removeExtras: _removeExtras, removeCover: _removeCover));
       await Services.library.refresh(widget.path);
-      CoverImage.evict(widget.path);
       final t = Services.library.byPath(widget.path);
       if (t != null) Services.player.trackUpdated(t);
       if (mounted) {

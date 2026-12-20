@@ -20,7 +20,7 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final lib = Services.library;
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('playolo'),
@@ -60,6 +60,7 @@ class HomeScreen extends StatelessWidget {
               Tab(text: 'Треки'),
               Tab(text: 'Исполнители'),
               Tab(text: 'Альбомы'),
+              Tab(text: 'Жанры'),
               Tab(text: 'Папки'),
               Tab(text: 'Плейлисты'),
             ],
@@ -86,6 +87,7 @@ class HomeScreen extends StatelessWidget {
               _TracksTab(),
               _ArtistsTab(),
               _AlbumsTab(),
+              _GenresTab(),
               _FoldersTab(),
               _PlaylistsTab(),
             ]);
@@ -180,6 +182,27 @@ class _AlbumsTab extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
+        );
+      },
+    );
+  }
+}
+
+class _GenresTab extends StatelessWidget {
+  const _GenresTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = Services.library.genres.entries.toList();
+    return ListView.builder(
+      itemCount: entries.length,
+      itemBuilder: (_, i) {
+        final e = entries[i];
+        return ListTile(
+          leading: const Icon(Icons.local_offer_outlined),
+          title: Text(e.key),
+          subtitle: Text('${e.value.length} треков'),
+          onTap: () => openList(context, e.key, () => Services.library.genres[e.key] ?? []),
         );
       },
     );
