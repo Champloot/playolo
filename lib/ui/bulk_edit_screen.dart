@@ -5,6 +5,8 @@ import '../core/tags/tag_io.dart';
 import '../core/tags/track_tags.dart';
 import '../data/track.dart';
 import '../services.dart';
+import 'cover_picker.dart';
+import 'widgets/cover_image.dart';
 
 /// Массовая правка: проставить альбом/исполнителя/год всем трекам,
 /// пронумеровать по порядку, вычистить мусор.
@@ -21,10 +23,14 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
     for (final k in ['artist', 'album', 'albumArtist', 'genre', 'year']) k: TextEditingController(text: _common(k)),
   };
   bool _number = false;
+  CoverArt? _cover;
+  bool _removeCover = false;
+  late final Set<String> _selected = widget.tracks.where((t) => TagIO.canWrite(t.path)).map((t) => t.path).toSet();
   bool _clean = true;
   int? _done;
 
-  List<Track> get _writable => widget.tracks.where((t) => TagIO.canWrite(t.path)).toList();
+  List<Track> get _writable =>
+      widget.tracks.where((t) => TagIO.canWrite(t.path) && _selected.contains(t.path)).toList();
 
   /// Если у всех треков значение одинаковое — подставляем его.
   String _common(String k) {
@@ -66,7 +72,7 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
           year: v('year'),
           trackNumber: _number ? '${i + 1}/${list.length}' : null,
         );
-        await TagIO.write(t.path, TagUpdate(tags, removeExtras: remove));
+        await TagIO.write(t.path, TagUpdate(tags, removeExtras: remove, newCover: _cover, removeCover: _removeCover));
       } catch (_) {
         errors++;
       }
@@ -87,13 +93,73 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
   @override
   Widget build(BuildContext context) {
     final n = _writable.length;
-    final skipped = widget.tracks.length - n;
+    final skipped = widget.tracks.where((t) => !TagIO.canWrite(t.path)).length;
+    final busy = _done != null;
     return Scaffold(
-      appBar: AppBar(title: Text('Теги для $n треков')),
+      appBar: AppBar(title: Text('Теги: выбрано $n')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           const Text('Пустое поле — оставить как есть у каждого трека.'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: _cover != null
+                    ? Image.memory(_cover!.data, width: 72, height: 72, fit: BoxFit.cover, cacheWidth: 216)
+                    : Opacity(
+                        opacity: _removeCover ? 0.3 : 1,
+                        child: CoverImage(
+                          track: widget.tracks.where((t) => t.tags.hasCover).firstOrNull,
+                          size: 72,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              try {
+                                final c = await pickCover();
+                                if (c != null) {
+                                  setState(() {
+                                    _cover = c;
+                                    _removeCover = false;
+                                  });
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context)
+                                      .showSnackBar(SnackBar(content: Text('Не удалось открыть картинку: $e')));
+                                }
+                              }
+                            },
+                      icon: const Icon(Icons.image_outlined),
+                      label: Text(_cover == null ? 'Обложка для всех' : 'Другая картинка'),
+                    ),
+                    if (_cover != null)
+                      TextButton.icon(
+                        onPressed: busy ? null : () => setState(() => _cover = null),
+                        icon: const Icon(Icons.undo),
+                        label: const Text('Не менять обложки'),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: busy ? null : () => setState(() => _removeCover = !_removeCover),
+                        icon: Icon(_removeCover ? Icons.undo : Icons.delete_outline),
+                        label: Text(_removeCover ? 'Не удалять обложки' : 'Удалить обложки у всех'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           if (skipped > 0) Text('Пропущено (формат без поддержки тегов): $skipped'),
           const SizedBox(height: 16),
           for (final (k, label) in [
@@ -124,7 +190,38 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
           const SizedBox(height: 16),
           if (_done != null) LinearProgressIndicator(value: n == 0 ? 1 : _done! / n),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _done != null || n == 0 ? null : _apply, child: const Text('Применить')),
+          FilledButton(onPressed: busy || n == 0 ? null : _apply, child: Text('Применить к $n')),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Text('Треки', style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                          final all = widget.tracks.where((t) => TagIO.canWrite(t.path)).map((t) => t.path).toSet();
+                          if (_selected.length == all.length) {
+                            _selected.clear();
+                          } else {
+                            _selected.addAll(all);
+                          }
+                        }),
+                child: const Text('Все / ничего'),
+              ),
+            ],
+          ),
+          for (final t in widget.tracks)
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _selected.contains(t.path),
+              onChanged: busy || !TagIO.canWrite(t.path)
+                  ? null
+                  : (v) => setState(() => v == true ? _selected.add(t.path) : _selected.remove(t.path)),
+              title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(t.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
         ],
       ),
     );

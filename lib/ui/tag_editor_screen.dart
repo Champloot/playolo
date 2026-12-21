@@ -1,6 +1,3 @@
-import 'dart:ui' as ui;
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +8,8 @@ import '../core/tags/tag_io.dart';
 import '../core/tags/track_tags.dart';
 import '../data/track.dart';
 import '../services.dart';
+import 'cover_picker.dart';
+import 'lyrics_search_screen.dart';
 import 'widgets/cover_image.dart';
 
 /// Редактор тегов одного файла: поля, текст песни, очистка мусора,
@@ -198,10 +197,9 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
   }
 
   Future<void> _pickCover() async {
-    final f = await FilePicker.pickFile(type: FileType.image);
-    if (f == null) return;
     try {
-      final cover = await _prepareCover(await f.readAsBytes());
+      final cover = await pickCover();
+      if (cover == null) return;
       setState(() {
         _newCover = cover;
         _removeCover = false;
@@ -212,23 +210,21 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     }
   }
 
-  /// JPEG/PNG до ~1 МБ кладём как есть. Остальное (большие фото, WebP, HEIC)
-  /// уменьшаем до 1000 px по ширине и сохраняем в PNG — это понимают все плееры.
-  static Future<CoverArt> _prepareCover(Uint8List b) async {
-    final isPng = b.length > 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
-    final isJpeg = b.length > 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
-    if ((isPng || isJpeg) && b.length <= 1024 * 1024) {
-      return CoverArt(isPng ? 'image/png' : 'image/jpeg', b);
-    }
-    final probe = await ui.instantiateImageCodec(b);
-    final first = (await probe.getNextFrame()).image;
-    final w = first.width;
-    first.dispose();
-    final codec = await ui.instantiateImageCodec(b, targetWidth: w > 1000 ? 1000 : null);
-    final img = (await codec.getNextFrame()).image;
-    final png = await img.toByteData(format: ui.ImageByteFormat.png);
-    img.dispose();
-    return CoverArt('image/png', png!.buffer.asUint8List());
+  Future<void> _searchLyrics() async {
+    final h = Services.player;
+    final playingThis = h.current.value?.path == widget.path;
+    final title = _c['title']!.text.trim();
+    final text = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LyricsSearchScreen(
+          track: title == p.basenameWithoutExtension(widget.path) ? '' : title,
+          artist: _c['artist']!.text,
+          duration: playingThis ? h.player.duration : null,
+        ),
+      ),
+    );
+    if (text != null) _c['lyrics']!.text = text;
   }
 
   Widget _coverRow(TrackTags orig, Track? track) {
@@ -381,19 +377,19 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                   ]),
                   _field('comment', 'Комментарий'),
                   const SizedBox(height: 4),
-                  Row(
-                    key: _lyricsKey,
-                    children: [
-                      Text('Текст песни', style: Theme.of(context).textTheme.titleMedium),
-                      const Spacer(),
-                      if (_writable) ...[
+                  Text('Текст песни', key: _lyricsKey, style: Theme.of(context).textTheme.titleMedium),
+                  if (_writable)
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        TextButton.icon(
+                            onPressed: _searchLyrics, icon: const Icon(Icons.travel_explore), label: const Text('Найти')),
                         TextButton.icon(
                             onPressed: _pasteLyrics, icon: const Icon(Icons.content_paste), label: const Text('Вставить')),
-                        IconButton(
-                            onPressed: () => _c['lyrics']!.clear(), icon: const Icon(Icons.clear), tooltip: 'Очистить'),
+                        TextButton.icon(
+                            onPressed: () => _c['lyrics']!.clear(), icon: const Icon(Icons.clear), label: const Text('Очистить')),
                       ],
-                    ],
-                  ),
+                    ),
                   TextField(
                     controller: _c['lyrics'],
                     focusNode: _lyricsFocus,
@@ -403,7 +399,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                     keyboardType: TextInputType.multiline,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
-                      hintText: 'Скопируй текст на сайте и нажми «Вставить»',
+                      hintText: '«Найти» — поиск в базе LRCLIB (в т.ч. с таймингами), «Вставить» — из буфера',
                     ),
                   ),
                   if (orig.extras.isNotEmpty) ...[

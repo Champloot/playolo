@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/lrc.dart';
 import '../core/tags/tag_io.dart';
 import '../data/track.dart';
 import '../services.dart';
@@ -157,10 +158,96 @@ class _LyricsView extends StatelessWidget {
         ),
       );
     }
+    if (Lrc.isSynced(lyrics)) return _SyncedLyrics(text: lyrics!);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: SelectableText(lyrics!, textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.6)),
+    );
+  }
+}
+
+/// Караоке-режим: текущая строка подсвечена и держится в верхней трети экрана,
+/// тап по строке — перемотка к ней. Если пользователь сам листает, автопрокрутка
+/// на несколько секунд отключается.
+class _SyncedLyrics extends StatefulWidget {
+  final String text;
+  const _SyncedLyrics({required this.text});
+
+  @override
+  State<_SyncedLyrics> createState() => _SyncedLyricsState();
+}
+
+class _SyncedLyricsState extends State<_SyncedLyrics> {
+  late List<LrcLine> _lines = Lrc.parse(widget.text);
+  late List<GlobalKey> _keys = List.generate(_lines.length, (_) => GlobalKey());
+  int _current = -2;
+  DateTime _userScrolledAt = DateTime(0);
+
+  @override
+  void didUpdateWidget(_SyncedLyrics old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) {
+      _lines = Lrc.parse(widget.text);
+      _keys = List.generate(_lines.length, (_) => GlobalKey());
+      _current = -2;
+    }
+  }
+
+  void _follow(int idx) {
+    if (idx == _current) return;
+    _current = idx;
+    if (DateTime.now().difference(_userScrolledAt) < const Duration(seconds: 4)) return;
+    final i = idx < 0 ? 0 : idx;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _keys[i].currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx, alignment: 0.35, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Services.player.player;
+    final cs = Theme.of(context).colorScheme;
+    final base = Theme.of(context).textTheme.titleMedium!;
+    return NotificationListener<UserScrollNotification>(
+      onNotification: (_) {
+        _userScrolledAt = DateTime.now();
+        return false;
+      },
+      child: StreamBuilder<Duration>(
+        stream: p.positionStream,
+        builder: (context, snap) {
+          final idx = Lrc.indexAt(_lines, snap.data ?? Duration.zero);
+          _follow(idx);
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 120),
+            child: Column(
+              children: [
+                for (var i = 0; i < _lines.length; i++)
+                  InkWell(
+                    key: _keys[i],
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => p.seek(_lines[i].time),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+                      child: AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        textAlign: TextAlign.center,
+                        style: i == idx
+                            ? base.copyWith(color: cs.primary, fontWeight: FontWeight.w700, fontSize: (base.fontSize ?? 16) + 3, height: 1.4)
+                            : base.copyWith(color: i < idx ? cs.onSurfaceVariant.withValues(alpha: 0.6) : cs.onSurfaceVariant, height: 1.4),
+                        child: Text(_lines[i].text.isEmpty ? '♪' : _lines[i].text, textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

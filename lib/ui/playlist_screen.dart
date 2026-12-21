@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/playlists.dart';
 import '../data/track.dart';
 import '../services.dart';
+import 'bulk_edit_screen.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/playlist_picker.dart';
 import 'widgets/track_tile.dart';
@@ -39,6 +40,8 @@ class PlaylistScreen extends StatelessWidget {
               PopupMenuButton<String>(
                 onSelected: (v) async {
                   switch (v) {
+                    case 'edit':
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => BulkEditScreen(tracks: tracks)));
                     case 'rename':
                       final n = await askName(context, title: 'Переименовать', initial: playlist.name);
                       if (n != null && n.isNotEmpty) await pls.rename(playlist, n);
@@ -66,6 +69,7 @@ class PlaylistScreen extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Изменить теги всех')),
                   PopupMenuItem(value: 'rename', child: Text('Переименовать')),
                   PopupMenuItem(value: 'export', child: Text('Сохранить как .m3u8')),
                   PopupMenuItem(value: 'delete', child: Text('Удалить плейлист')),
