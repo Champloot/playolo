@@ -26,7 +26,24 @@ jobs:
 
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build apk --release
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::Нет секрета ANDROID_KEYSTORE_BASE64 — APK подписан временным ключом и не встанет поверх прошлой версии"
+          else
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "PLAYOLO_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK
+        env:
+          PLAYOLO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLAYOLO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        # versionCode растёт с каждой сборкой — Android видит её как обновление
+        run: flutter build apk --release --build-number=${{ github.run_number }}
 
       - name: Rename APK
         run: mv build/app/outputs/flutter-apk/app-release.apk playolo-${{ github.run_number }}.apk

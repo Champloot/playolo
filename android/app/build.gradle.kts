@@ -29,11 +29,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // Постоянный ключ подписи: без него каждая сборка подписана новым debug-ключом,
+    // и Android не ставит обновление поверх («приложение не установлено»).
+    // В CI файл и пароли приходят из секретов репозитория.
+    val keystorePath = System.getenv("PLAYOLO_KEYSTORE")
+    signingConfigs {
+        if (keystorePath != null && file(keystorePath).exists()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("PLAYOLO_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PLAYOLO_KEY_ALIAS") ?: "playolo"
+                keyPassword = System.getenv("PLAYOLO_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }
