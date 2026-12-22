@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,7 +31,13 @@ Future<void> main() async {
     ),
   );
   // Цвета от обложки: пересчитываем при смене трека.
-  Services.player.current.addListener(() => appearance.trackChanged(Services.player.current.value));
+  // С задержкой: при быстром пролистывании треков тема не перекрашивается на каждом.
+  Timer? themeDebounce;
+  Services.player.current.addListener(() {
+    themeDebounce?.cancel();
+    themeDebounce = Timer(const Duration(milliseconds: 700),
+        () => appearance.trackChanged(Services.player.current.value));
+  });
   runApp(const PlayoloApp());
 }
 
@@ -50,7 +58,7 @@ class PlayoloApp extends StatelessWidget {
             theme: light,
             darkTheme: dark,
             themeMode: a.themeMode,
-            themeAnimationDuration: const Duration(milliseconds: 600),
+            themeAnimationDuration: const Duration(milliseconds: 300),
             home: const PermissionGate(child: HomeScreen()),
           );
         },

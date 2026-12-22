@@ -52,7 +52,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         final text = Theme.of(context).textTheme;
         return Stack(
           children: [
-            Positioned.fill(child: _PlayerBackground(track: t)),
+            // Отдельный слой: размытие не пересчитывается при каждом тике позиции.
+            Positioned.fill(child: RepaintBoundary(child: _PlayerBackground(track: t))),
             Scaffold(
               backgroundColor: Colors.transparent,
               appBar: AppBar(
@@ -338,9 +339,10 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     final p = Services.player.player;
     final cs = Theme.of(context).colorScheme;
     final base = Theme.of(context).textTheme.titleMedium!;
-    return NotificationListener<UserScrollNotification>(
-      onNotification: (_) {
-        _userScrolledAt = DateTime.now();
+    return NotificationListener<ScrollStartNotification>(
+      // Только настоящий жест пальцем: у автопрокрутки dragDetails == null.
+      onNotification: (n) {
+        if (n.dragDetails != null) _userScrolledAt = DateTime.now();
         return false;
       },
       child: StreamBuilder<Duration>(
@@ -358,22 +360,27 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
                     borderRadius: BorderRadius.circular(8),
                     onTap: () => p.seek(_lines[i].time),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-                      child: AnimatedDefaultTextStyle(
-                        duration: const Duration(milliseconds: 200),
-                        textAlign: TextAlign.center,
-                        style: i == idx
-                            ? base.copyWith(
-                                color: cs.primary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: (base.fontSize ?? 16) + 3,
-                                height: 1.4,
-                              )
-                            : base.copyWith(
-                                color: i < idx ? cs.onSurfaceVariant.withValues(alpha: 0.6) : cs.onSurfaceVariant,
-                                height: 1.4,
-                              ),
-                        child: Text(_lines[i].text.isEmpty ? '♪' : _lines[i].text, textAlign: TextAlign.center),
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 20),
+                      // Размер и жирность у всех строк одинаковые — текущая выделяется только
+                      // цветом и лёгким увеличением без перерасчёта раскладки (нет «прыжков»).
+                      child: AnimatedScale(
+                        scale: i == idx ? 1.04 : 1.0,
+                        duration: const Duration(milliseconds: 250),
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 250),
+                          textAlign: TextAlign.center,
+                          style: base.copyWith(
+                            height: 1.4,
+                            fontWeight: FontWeight.w600,
+                            color: i == idx
+                                ? cs.primary
+                                : cs.onSurfaceVariant.withValues(alpha: i < idx ? 0.45 : 0.75),
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Text(_lines[i].text.isEmpty ? '♪' : _lines[i].text, textAlign: TextAlign.center),
+                          ),
+                        ),
                       ),
                     ),
                   ),
