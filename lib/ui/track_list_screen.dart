@@ -7,8 +7,18 @@ import 'widgets/mini_player.dart';
 import 'widgets/playlist_picker.dart';
 import 'widgets/track_tile.dart';
 
-/// Список треков исполнителя / альбома / папки.
-class TrackListScreen extends StatelessWidget {
+enum TrackSort {
+  source('Как в источнике'),
+  number('По номеру трека'),
+  title('По названию'),
+  file('По имени файла');
+
+  final String label;
+  const TrackSort(this.label);
+}
+
+/// Список треков исполнителя / альбома / папки / жанра.
+class TrackListScreen extends StatefulWidget {
   final String title;
   final List<Track> Function() source;
   final bool albumView;
@@ -16,11 +26,35 @@ class TrackListScreen extends StatelessWidget {
   const TrackListScreen({super.key, required this.title, required this.source, this.albumView = false});
 
   @override
+  State<TrackListScreen> createState() => _TrackListScreenState();
+}
+
+class _TrackListScreenState extends State<TrackListScreen> {
+  TrackSort _sort = TrackSort.source;
+
+  List<Track> _sorted(List<Track> src) {
+    final l = [...src];
+    switch (_sort) {
+      case TrackSort.source:
+        break;
+      case TrackSort.number:
+        l.sort(Track.byNumber);
+      case TrackSort.title:
+        l.sort(Track.byTitle);
+      case TrackSort.file:
+        l.sort(Track.byFile);
+    }
+    return l;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final title = widget.title;
+    final albumView = widget.albumView;
     return ListenableBuilder(
       listenable: Services.library,
       builder: (context, _) {
-        final tracks = source();
+        final tracks = _sorted(widget.source());
         return Scaffold(
           appBar: AppBar(
             title: Text(title),
@@ -29,6 +63,15 @@ class TrackListScreen extends StatelessWidget {
                 icon: const Icon(Icons.shuffle),
                 tooltip: 'Перемешать',
                 onPressed: tracks.isEmpty ? null : () => Services.player.playTracks(tracks, 0, shuffle: true),
+              ),
+              PopupMenuButton<TrackSort>(
+                icon: const Icon(Icons.sort),
+                tooltip: 'Сортировка',
+                initialValue: _sort,
+                onSelected: (v) => setState(() => _sort = v),
+                itemBuilder: (_) => [
+                  for (final v in TrackSort.values) PopupMenuItem(value: v, child: Text(v.label)),
+                ],
               ),
               PopupMenuButton<String>(
                 onSelected: (v) {

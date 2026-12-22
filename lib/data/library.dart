@@ -122,6 +122,10 @@ class Library extends ChangeNotifier {
     for (final a in al.values) {
       a.tracks.sort(Track.compareInAlbum);
     }
+    // Папки — по номеру трека (аудиокниги, альбомы), без номера — по имени файла.
+    for (final l in fo.values) {
+      l.sort(Track.byNumber);
+    }
     for (final l in ar.values) {
       l.sort((a, b) {
         final c = a.album.toLowerCase().compareTo(b.album.toLowerCase());

@@ -70,6 +70,11 @@ class Playlists extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> sortPaths(Playlist pl, int Function(String a, String b) compare) async {
+    pl.paths.sort(compare);
+    await _save();
+  }
+
   /// Путь к файлу менялся? Обновляем ссылки (на будущее — переименование файлов).
   Future<void> replacePath(String from, String to) async {
     var changed = false;

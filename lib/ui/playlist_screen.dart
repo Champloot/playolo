@@ -40,6 +40,18 @@ class PlaylistScreen extends StatelessWidget {
               PopupMenuButton<String>(
                 onSelected: (v) async {
                   switch (v) {
+                    case 'sort_number' || 'sort_title' || 'sort_file':
+                      final cmp = switch (v) {
+                        'sort_number' => Track.byNumber,
+                        'sort_title' => Track.byTitle,
+                        _ => Track.byFile,
+                      };
+                      // Пропавшие файлы уезжают в конец.
+                      await pls.sortPaths(playlist, (a, b) {
+                        final ta = lib.byPath(a), tb = lib.byPath(b);
+                        if (ta == null || tb == null) return (ta == null ? 1 : 0) - (tb == null ? 1 : 0);
+                        return cmp(ta, tb);
+                      });
                     case 'edit':
                       Navigator.push(context, MaterialPageRoute(builder: (_) => BulkEditScreen(tracks: tracks)));
                     case 'rename':
@@ -69,6 +81,9 @@ class PlaylistScreen extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'sort_number', child: Text('Упорядочить по номеру трека')),
+                  PopupMenuItem(value: 'sort_title', child: Text('Упорядочить по названию')),
+                  PopupMenuItem(value: 'sort_file', child: Text('Упорядочить по имени файла')),
                   PopupMenuItem(value: 'edit', child: Text('Изменить теги всех')),
                   PopupMenuItem(value: 'rename', child: Text('Переименовать')),
                   PopupMenuItem(value: 'export', child: Text('Сохранить как .m3u8')),

@@ -101,10 +101,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     builder: (_, _) => Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        IconButton(
-                          icon: Icon(Icons.shuffle,
-                              color: p.shuffleModeEnabled ? Theme.of(context).colorScheme.primary : null),
-                          onPressed: h.toggleShuffle,
+                        StreamBuilder<bool>(
+                          stream: p.shuffleModeEnabledStream,
+                          builder: (_, s) => IconButton(
+                            icon: Icon(Icons.shuffle,
+                                color: s.data == true ? Theme.of(context).colorScheme.primary : null),
+                            onPressed: h.toggleShuffle,
+                          ),
                         ),
                         IconButton(iconSize: 40, icon: const Icon(Icons.skip_previous), onPressed: h.skipToPrevious),
                         IconButton.filled(

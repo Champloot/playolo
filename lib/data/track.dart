@@ -56,6 +56,35 @@ class Track {
         tags: TrackTags.fromJson((j['t'] as Map).cast<String, dynamic>()),
       );
 
+  /// Сравнение строк с учётом чисел: «Глава 2» < «Глава 10».
+  static int compareNatural(String a, String b) {
+    final re = RegExp(r'(\d+)|(\D+)');
+    final x = re.allMatches(a.toLowerCase()).toList();
+    final y = re.allMatches(b.toLowerCase()).toList();
+    for (var i = 0; i < x.length && i < y.length; i++) {
+      final p = x[i].group(0)!, q = y[i].group(0)!;
+      final np = int.tryParse(p), nq = int.tryParse(q);
+      final c = (np != null && nq != null) ? np.compareTo(nq) : p.compareTo(q);
+      if (c != 0) return c;
+    }
+    return x.length.compareTo(y.length);
+  }
+
+  static int byTitle(Track a, Track b) => compareNatural(a.displayTitle, b.displayTitle);
+  static int byFile(Track a, Track b) => compareNatural(a.fileName, b.fileName);
+
+  /// По номеру: альбом → диск → трек; без номера — по имени файла.
+  static int byNumber(Track a, Track b) {
+    final al = compareNatural(a.album, b.album);
+    if (al != 0) return al;
+    final d = (a.tags.discNo ?? 1).compareTo(b.tags.discNo ?? 1);
+    if (d != 0) return d;
+    final ta = a.tags.trackNo, tb = b.tags.trackNo;
+    if (ta != null && tb != null && ta != tb) return ta.compareTo(tb);
+    if ((ta == null) != (tb == null)) return ta == null ? 1 : -1;
+    return byFile(a, b);
+  }
+
   static int compareInAlbum(Track a, Track b) {
     final d = (a.tags.discNo ?? 1).compareTo(b.tags.discNo ?? 1);
     if (d != 0) return d;
