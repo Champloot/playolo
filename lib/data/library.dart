@@ -111,7 +111,10 @@ class Library extends ChangeNotifier {
     final ge = <String, List<Track>>{};
     for (final t in tracks) {
       ar.putIfAbsent(t.artist, () => []).add(t);
-      al.putIfAbsent(t.albumKey, () => AlbumGroup(t.album, t.albumArtist, [])).tracks.add(t);
+      // Треки без тега «Альбом» во вкладку альбомов не попадают.
+      if (t.tags.album != null) {
+        al.putIfAbsent(t.albumKey, () => AlbumGroup(t.album, t.albumArtist, [])).tracks.add(t);
+      }
       fo.putIfAbsent(t.folder, () => []).add(t);
       // Несколько жанров в одном теге («Anime; Rock») — трек попадает в каждый.
       final gs = (t.tags.genre ?? '').split(';').map((g) => g.trim()).where((g) => g.isNotEmpty).toSet();
