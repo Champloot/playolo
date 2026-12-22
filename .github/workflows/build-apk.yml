@@ -18,6 +18,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle # зависимости между сборками — меньше запросов к Maven (ловили 429)
 
       - uses: subosito/flutter-action@v2
         with:
@@ -43,7 +44,13 @@ jobs:
           PLAYOLO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           PLAYOLO_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         # versionCode растёт с каждой сборкой — Android видит её как обновление
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+        # Повтор на случай временного 429 от Maven Central.
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --build-number=${{ github.run_number }} && exit 0
+            echo "::warning::Сборка не удалась (попытка $i), повтор через 60 с"; sleep 60
+          done
+          exit 1
 
       - name: Rename APK
         run: mv build/app/outputs/flutter-apk/app-release.apk playolo-${{ github.run_number }}.apk
