@@ -1,7 +1,9 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/player_handler.dart';
+import 'data/appearance.dart';
 import 'data/library.dart';
 import 'data/playlists.dart';
 import 'services.dart';
@@ -12,7 +14,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final library = Library();
   final playlists = Playlists();
-  await Future.wait([library.init(), playlists.init()]);
+  final appearance = Appearance();
+  await Future.wait([library.init(), playlists.init(), appearance.init()]);
+  Services.appearance = appearance;
   Services.library = library;
   Services.playlists = playlists;
   Services.player = await AudioService.init(
@@ -24,6 +28,8 @@ Future<void> main() async {
       androidStopForegroundOnPause: true,
     ),
   );
+  // Цвета от обложки: пересчитываем при смене трека.
+  Services.player.current.addListener(() => appearance.trackChanged(Services.player.current.value));
   runApp(const PlayoloApp());
 }
 
@@ -32,17 +38,23 @@ class PlayoloApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ThemeData theme(Brightness b) => ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFE0703C), brightness: b),
-          useMaterial3: true,
-        );
-    return MaterialApp(
-      title: 'playolo',
-      debugShowCheckedModeBanner: false,
-      theme: theme(Brightness.light),
-      darkTheme: theme(Brightness.dark),
-      themeMode: ThemeMode.system,
-      home: const PermissionGate(child: HomeScreen()),
+    final a = Services.appearance;
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) => ListenableBuilder(
+        listenable: a,
+        builder: (context, _) {
+          final (light, dark) = a.themes(wallpaperLight: lightDynamic, wallpaperDark: darkDynamic);
+          return MaterialApp(
+            title: 'playolo',
+            debugShowCheckedModeBanner: false,
+            theme: light,
+            darkTheme: dark,
+            themeMode: a.themeMode,
+            themeAnimationDuration: const Duration(milliseconds: 600),
+            home: const PermissionGate(child: HomeScreen()),
+          );
+        },
+      ),
     );
   }
 }

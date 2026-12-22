@@ -1,9 +1,14 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/lrc.dart';
 import '../core/tags/tag_io.dart';
+import '../data/appearance.dart';
+import '../data/cover_cache.dart';
 import '../data/track.dart';
 import '../services.dart';
 import 'queue_screen.dart';
@@ -38,104 +43,210 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       valueListenable: h.current,
       builder: (context, t, _) {
         if (t == null) {
-          return Scaffold(appBar: AppBar(), body: const Center(child: Text('Ничего не играет')));
+          return Scaffold(
+            appBar: AppBar(),
+            body: const Center(child: Text('Ничего не играет')),
+          );
         }
         if (_showLyrics) _loadLyrics(t);
         final text = Theme.of(context).textTheme;
-        return Scaffold(
-          appBar: AppBar(
-            actions: [
-              IconButton(
-                icon: Icon(_showLyrics ? Icons.lyrics : Icons.lyrics_outlined),
-                tooltip: 'Текст песни',
-                onPressed: () => setState(() => _showLyrics = !_showLyrics),
-              ),
-              IconButton(
-                icon: const Icon(Icons.queue_music),
-                tooltip: 'Очередь',
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const QueueScreen())),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_note),
-                tooltip: 'Теги',
-                onPressed: () async {
-                  await Navigator.push(context, MaterialPageRoute(builder: (_) => TagEditorScreen(path: t.path)));
-                  _lyricsFor = null;
-                  if (mounted) setState(() {});
-                },
-              ),
-            ],
-          ),
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                children: [
-                  Expanded(
-                    child: _showLyrics
-                        ? _LyricsView(lyrics: _lyrics, onAdd: () async {
-                            await Navigator.push(context,
-                                MaterialPageRoute(builder: (_) => TagEditorScreen(path: t.path, focusLyrics: true)));
-                            _lyricsFor = null;
-                            if (mounted) setState(() {});
-                          })
-                        : Center(
-                            child: LayoutBuilder(
-                              builder: (_, c) => Hero(
-                                tag: 'cover',
-                                child: CoverImage(
-                                    track: t, size: c.biggest.shortestSide.clamp(100, 420), radius: 16),
-                              ),
-                            ),
-                          ),
+        return Stack(
+          children: [
+            Positioned.fill(child: _PlayerBackground(track: t)),
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              appBar: AppBar(
+                backgroundColor: Colors.transparent,
+                actions: [
+                  IconButton(
+                    icon: Icon(_showLyrics ? Icons.lyrics : Icons.lyrics_outlined),
+                    tooltip: 'Текст песни',
+                    onPressed: () => setState(() => _showLyrics = !_showLyrics),
                   ),
-                  const SizedBox(height: 16),
-                  Text(t.displayTitle, style: text.titleLarge, maxLines: 2, textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Text(t.subtitle, style: text.bodyMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 12),
-                  _Seek(player: p),
-                  StreamBuilder(
-                    stream: p.playerStateStream,
-                    builder: (_, _) => Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        StreamBuilder<bool>(
-                          stream: p.shuffleModeEnabledStream,
-                          builder: (_, s) => IconButton(
-                            icon: Icon(Icons.shuffle,
-                                color: s.data == true ? Theme.of(context).colorScheme.primary : null),
-                            onPressed: h.toggleShuffle,
-                          ),
-                        ),
-                        IconButton(iconSize: 40, icon: const Icon(Icons.skip_previous), onPressed: h.skipToPrevious),
-                        IconButton.filled(
-                          iconSize: 48,
-                          icon: Icon(p.playing ? Icons.pause : Icons.play_arrow),
-                          onPressed: () => p.playing ? h.pause() : h.play(),
-                        ),
-                        IconButton(iconSize: 40, icon: const Icon(Icons.skip_next), onPressed: h.skipToNext),
-                        StreamBuilder(
-                          stream: p.loopModeStream,
-                          builder: (_, s) => IconButton(
-                            icon: Icon(
-                              s.data == LoopMode.one ? Icons.repeat_one : Icons.repeat,
-                              color: s.data == LoopMode.off || s.data == null
-                                  ? null
-                                  : Theme.of(context).colorScheme.primary,
-                            ),
-                            onPressed: h.cycleRepeat,
-                          ),
-                        ),
-                      ],
-                    ),
+                  IconButton(
+                    icon: const Icon(Icons.queue_music),
+                    tooltip: 'Очередь',
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const QueueScreen())),
                   ),
-                  const SizedBox(height: 16),
+                  IconButton(
+                    icon: const Icon(Icons.edit_note),
+                    tooltip: 'Теги',
+                    onPressed: () async {
+                      await Navigator.push(context, MaterialPageRoute(builder: (_) => TagEditorScreen(path: t.path)));
+                      _lyricsFor = null;
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 ],
               ),
+              body: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: _showLyrics
+                            ? _LyricsView(
+                                lyrics: _lyrics,
+                                onAdd: () async {
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => TagEditorScreen(path: t.path, focusLyrics: true)),
+                                  );
+                                  _lyricsFor = null;
+                                  if (mounted) setState(() {});
+                                },
+                              )
+                            : Center(
+                                child: LayoutBuilder(
+                                  builder: (_, c) => Hero(
+                                    tag: 'cover',
+                                    child: CoverImage(
+                                      track: t,
+                                      size: c.biggest.shortestSide.clamp(100, 420),
+                                      radius: 16,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        t.displayTitle,
+                        style: text.titleLarge,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(t.subtitle, style: text.bodyMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 12),
+                      _Seek(player: p),
+                      StreamBuilder(
+                        stream: p.playerStateStream,
+                        builder: (_, _) => Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            StreamBuilder<bool>(
+                              stream: p.shuffleModeEnabledStream,
+                              builder: (_, s) => IconButton(
+                                icon: Icon(
+                                  Icons.shuffle,
+                                  color: s.data == true ? Theme.of(context).colorScheme.primary : null,
+                                ),
+                                onPressed: h.toggleShuffle,
+                              ),
+                            ),
+                            IconButton(
+                              iconSize: 40,
+                              icon: const Icon(Icons.skip_previous),
+                              onPressed: h.skipToPrevious,
+                            ),
+                            IconButton.filled(
+                              iconSize: 48,
+                              icon: Icon(p.playing ? Icons.pause : Icons.play_arrow),
+                              onPressed: () => p.playing ? h.pause() : h.play(),
+                            ),
+                            IconButton(iconSize: 40, icon: const Icon(Icons.skip_next), onPressed: h.skipToNext),
+                            StreamBuilder(
+                              stream: p.loopModeStream,
+                              builder: (_, s) => IconButton(
+                                icon: Icon(
+                                  s.data == LoopMode.one ? Icons.repeat_one : Icons.repeat,
+                                  color: s.data == LoopMode.off || s.data == null
+                                      ? null
+                                      : Theme.of(context).colorScheme.primary,
+                                ),
+                                onPressed: h.cycleRepeat,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Фон экрана плеера по настройке: размытая обложка, градиент или однотонный.
+class _PlayerBackground extends StatefulWidget {
+  final Track track;
+  const _PlayerBackground({required this.track});
+
+  @override
+  State<_PlayerBackground> createState() => _PlayerBackgroundState();
+}
+
+class _PlayerBackgroundState extends State<_PlayerBackground> {
+  String? _cover;
+  String? _key;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_PlayerBackground old) {
+    super.didUpdateWidget(old);
+    if (old.track.path != widget.track.path || old.track.modified != widget.track.modified) _load();
+  }
+
+  void _load() {
+    final t = widget.track;
+    final key = '${t.path}|${t.modified}';
+    _key = key;
+    CoverCache.instance.pathFor(t).then((p) {
+      if (mounted && _key == key) setState(() => _cover = p);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: Services.appearance,
+      builder: (context, _) {
+        final bg = Services.appearance.background;
+        Widget child;
+        if (bg == PlayerBackground.blur && _cover != null) {
+          child = Stack(
+            fit: StackFit.expand,
+            children: [
+              // Размываем маленькую копию — дёшево и без «ступенек».
+              ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40, tileMode: TileMode.decal),
+                child: Image.file(File(_cover!), fit: BoxFit.cover, cacheWidth: 96, gaplessPlayback: true),
+              ),
+              ColoredBox(color: cs.surface.withValues(alpha: 0.55)),
+            ],
+          );
+        } else if (bg == PlayerBackground.plain) {
+          child = ColoredBox(color: cs.surface);
+        } else {
+          child = DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [cs.primaryContainer, cs.surface, cs.surface],
+                stops: const [0, 0.65, 1],
+              ),
+            ),
+          );
+        }
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 500),
+          child: KeyedSubtree(key: ValueKey('$bg|$_cover|${cs.primary.toARGB32()}'), child: child),
         );
       },
     );
@@ -156,7 +267,11 @@ class _LyricsView extends StatelessWidget {
           children: [
             const Text('У этого трека нет текста'),
             const SizedBox(height: 12),
-            FilledButton.tonalIcon(onPressed: onAdd, icon: const Icon(Icons.content_paste), label: const Text('Вставить текст')),
+            FilledButton.tonalIcon(
+              onPressed: onAdd,
+              icon: const Icon(Icons.content_paste),
+              label: const Text('Вставить текст'),
+            ),
           ],
         ),
       );
@@ -164,8 +279,11 @@ class _LyricsView extends StatelessWidget {
     if (Lrc.isSynced(lyrics)) return _SyncedLyrics(text: lyrics!);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 16),
-      child: SelectableText(lyrics!, textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.6)),
+      child: SelectableText(
+        lyrics!,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.6),
+      ),
     );
   }
 }
@@ -205,7 +323,12 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = _keys[i].currentContext;
       if (ctx != null) {
-        Scrollable.ensureVisible(ctx, alignment: 0.35, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+        Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.35,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -240,8 +363,16 @@ class _SyncedLyricsState extends State<_SyncedLyrics> {
                         duration: const Duration(milliseconds: 200),
                         textAlign: TextAlign.center,
                         style: i == idx
-                            ? base.copyWith(color: cs.primary, fontWeight: FontWeight.w700, fontSize: (base.fontSize ?? 16) + 3, height: 1.4)
-                            : base.copyWith(color: i < idx ? cs.onSurfaceVariant.withValues(alpha: 0.6) : cs.onSurfaceVariant, height: 1.4),
+                            ? base.copyWith(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: (base.fontSize ?? 16) + 3,
+                                height: 1.4,
+                              )
+                            : base.copyWith(
+                                color: i < idx ? cs.onSurfaceVariant.withValues(alpha: 0.6) : cs.onSurfaceVariant,
+                                height: 1.4,
+                              ),
                         child: Text(_lines[i].text.isEmpty ? '♪' : _lines[i].text, textAlign: TextAlign.center),
                       ),
                     ),

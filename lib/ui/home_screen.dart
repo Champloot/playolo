@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/track.dart';
 import '../services.dart';
+import 'appearance_screen.dart';
 import 'cleanup_screen.dart';
 import 'playlist_screen.dart';
 import 'search_screen.dart';
@@ -43,6 +44,7 @@ class HomeScreen extends StatelessWidget {
               onSelected: (v) {
                 final page = switch (v) {
                   'clean' => const CleanupScreen(),
+                  'look' => const AppearanceScreen(),
                   _ => const SettingsScreen(),
                 };
                 Navigator.push(context, MaterialPageRoute(builder: (_) => page));
@@ -50,6 +52,7 @@ class HomeScreen extends StatelessWidget {
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'clean', child: Text('Очистка тегов')),
                 PopupMenuItem(value: 'folders', child: Text('Папки с музыкой')),
+                PopupMenuItem(value: 'look', child: Text('Оформление')),
               ],
             ),
           ],
