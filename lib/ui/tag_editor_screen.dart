@@ -8,7 +8,7 @@ import '../core/tags/tag_io.dart';
 import '../core/tags/track_tags.dart';
 import '../data/track.dart';
 import '../services.dart';
-import 'cover_picker.dart';
+import 'cover_source.dart';
 import 'lyrics_search_screen.dart';
 import 'widgets/cover_image.dart';
 
@@ -198,7 +198,14 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
 
   Future<void> _pickCover() async {
     try {
-      final cover = await pickCover();
+      final me = Services.library.byPath(widget.path);
+      final lib = Services.library;
+      // Сначала треки того же альбома, потом той же папки.
+      final near = <Track>[
+        if (me != null && me.tags.album != null) ...?lib.albums[me.albumKey]?.tracks,
+        if (me != null) ...?lib.byFolder[me.folder],
+      ].where((t) => t.path != widget.path).toList();
+      final cover = await chooseCover(context, suggestions: near);
       if (cover == null) return;
       setState(() {
         _newCover = cover;

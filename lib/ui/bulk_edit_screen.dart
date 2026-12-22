@@ -5,7 +5,7 @@ import '../core/tags/tag_io.dart';
 import '../core/tags/track_tags.dart';
 import '../data/track.dart';
 import '../services.dart';
-import 'cover_picker.dart';
+import 'cover_source.dart';
 import 'widgets/cover_image.dart';
 
 /// Массовая правка: проставить альбом/исполнителя/год всем трекам,
@@ -24,6 +24,7 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
   };
   bool _number = false;
   CoverArt? _cover;
+  bool _onlyMissing = false;
   bool _removeCover = false;
   late final Set<String> _selected = widget.tracks.where((t) => TagIO.canWrite(t.path)).map((t) => t.path).toSet();
   bool _clean = true;
@@ -72,7 +73,7 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
           year: v('year'),
           trackNumber: _number ? '${i + 1}/${list.length}' : null,
         );
-        await TagIO.write(t.path, TagUpdate(tags, removeExtras: remove, newCover: _cover, removeCover: _removeCover));
+        await TagIO.write(t.path, TagUpdate(tags, removeExtras: remove, newCover: _onlyMissing && t.tags.hasCover ? null : _cover, removeCover: _removeCover));
       } catch (_) {
         errors++;
       }
@@ -101,65 +102,84 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text('Пустое поле — оставить как есть у каждого трека.'),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: _cover != null
-                    ? Image.memory(_cover!.data, width: 72, height: 72, fit: BoxFit.cover, cacheWidth: 216)
-                    : Opacity(
-                        opacity: _removeCover ? 0.3 : 1,
-                        child: CoverImage(
-                          track: widget.tracks.where((t) => t.tags.hasCover).firstOrNull,
-                          size: 72,
-                        ),
-                      ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 16),
+          Builder(builder: (context) {
+            final sel = _writable;
+            final withCover = sel.where((t) => t.tags.hasCover).length;
+            final cs = Theme.of(context).colorScheme;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Обложка', style: Theme.of(context).textTheme.titleMedium),
+                Text('Есть у $withCover из ${sel.length} выбранных',
+                    style: TextStyle(color: withCover < sel.length ? cs.error : cs.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    TextButton.icon(
-                      onPressed: busy
-                          ? null
-                          : () async {
-                              try {
-                                final c = await pickCover();
-                                if (c != null) {
-                                  setState(() {
-                                    _cover = c;
-                                    _removeCover = false;
-                                  });
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context)
-                                      .showSnackBar(SnackBar(content: Text('Не удалось открыть картинку: $e')));
-                                }
-                              }
-                            },
-                      icon: const Icon(Icons.image_outlined),
-                      label: Text(_cover == null ? 'Обложка для всех' : 'Другая картинка'),
-                    ),
                     if (_cover != null)
-                      TextButton.icon(
-                        onPressed: busy ? null : () => setState(() => _cover = null),
-                        icon: const Icon(Icons.undo),
-                        label: const Text('Не менять обложки'),
-                      )
-                    else
-                      TextButton.icon(
-                        onPressed: busy ? null : () => setState(() => _removeCover = !_removeCover),
-                        icon: Icon(_removeCover ? Icons.undo : Icons.delete_outline),
-                        label: Text(_removeCover ? 'Не удалять обложки' : 'Удалить обложки у всех'),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.memory(_cover!.data, width: 72, height: 72, fit: BoxFit.cover, cacheWidth: 216),
                       ),
+                    if (_cover != null) const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextButton.icon(
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    try {
+                                      final c = await chooseCover(context, suggestions: widget.tracks);
+                                      if (c != null) {
+                                        setState(() {
+                                          _cover = c;
+                                          _removeCover = false;
+                                          // Если у части треков обложка уже есть — по умолчанию не трогаем их.
+                                          _onlyMissing = withCover > 0 && withCover < sel.length;
+                                        });
+                                      }
+                                    } catch (e) {
+                                      if (context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(SnackBar(content: Text('Не удалось взять обложку: $e')));
+                                      }
+                                    }
+                                  },
+                            icon: const Icon(Icons.image_outlined),
+                            label: Text(_cover == null ? 'Выбрать обложку…' : 'Другая обложка…'),
+                          ),
+                          if (_cover != null)
+                            TextButton.icon(
+                              onPressed: busy ? null : () => setState(() => _cover = null),
+                              icon: const Icon(Icons.undo),
+                              label: const Text('Не менять обложки'),
+                            )
+                          else if (withCover > 0)
+                            TextButton.icon(
+                              onPressed: busy ? null : () => setState(() => _removeCover = !_removeCover),
+                              icon: Icon(_removeCover ? Icons.undo : Icons.delete_outline),
+                              label: Text(_removeCover ? 'Не удалять обложки' : 'Удалить обложки у выбранных'),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            ],
-          ),
+                if (_cover != null)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _onlyMissing,
+                    onChanged: busy ? null : (v) => setState(() => _onlyMissing = v),
+                    title: const Text('Только тем, у кого нет обложки'),
+                    subtitle: Text(_onlyMissing
+                        ? 'Получат: ${sel.length - withCover}, остальные не изменятся'
+                        : 'Заменит обложку у всех ${sel.length}'),
+                  ),
+              ],
+            );
+          }),
           if (skipped > 0) Text('Пропущено (формат без поддержки тегов): $skipped'),
           const SizedBox(height: 16),
           for (final (k, label) in [
@@ -219,6 +239,7 @@ class _BulkEditScreenState extends State<BulkEditScreen> {
               onChanged: busy || !TagIO.canWrite(t.path)
                   ? null
                   : (v) => setState(() => v == true ? _selected.add(t.path) : _selected.remove(t.path)),
+              secondary: CoverImage(track: t, size: 40),
               title: Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(t.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
