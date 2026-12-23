@@ -361,10 +361,8 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
                       controller: _c['grouping'],
                       enabled: _writable,
                       decoration: const InputDecoration(
-                        labelText: 'Группа — подпись в списках',
-                        helperText: 'Например «Bleach — Opening 2». Показывается вместо названия, '
-                            'а название остаётся в файле и видно второй строкой.',
-                        helperMaxLines: 3,
+                        labelText: 'Отображаемое название',
+                        helperText: 'Необязательно. Например, «Bleach — Opening 2»',
                         border: OutlineInputBorder(),
                       ),
                     ),

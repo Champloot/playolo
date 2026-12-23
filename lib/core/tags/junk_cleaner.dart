@@ -98,7 +98,7 @@ class JunkCleaner {
     final album = fix('Альбом', t.album);
     final albumArtist = fix('Исполнитель альбома', t.albumArtist);
     final genre = fix('Жанр', t.genre);
-    final grouping = fix('Группа', t.grouping);
+    final grouping = fix('Отображаемое название', t.grouping);
 
     // Комментарий с рекламой обычно бесполезен целиком.
     String? comment = t.comment;
