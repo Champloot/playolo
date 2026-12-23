@@ -51,6 +51,11 @@ class Appearance extends ChangeNotifier {
   Color seed = defaultSeed;
   PlayerBackground background = PlayerBackground.blur;
 
+  /// Размер шрифта караоке в окне плеера (на весь экран — в 1.3 раза крупнее).
+  static const lyricsMin = 18.0, lyricsMax = 40.0;
+  double lyricsSize = 26;
+  bool lyricsAlignLeft = false;
+
   /// Схемы из обложки текущего трека (светлая, тёмная), если удалось вычислить.
   (ColorScheme, ColorScheme)? coverSchemes;
   final _coverCache = <String, (ColorScheme, ColorScheme)?>{};
@@ -65,10 +70,21 @@ class Appearance extends ChangeNotifier {
       source = ColorSource.values.byName(j['source'] as String? ?? source.name);
       background = PlayerBackground.values.byName(j['background'] as String? ?? background.name);
       seed = Color(j['seed'] as int? ?? defaultSeed.toARGB32());
+      lyricsSize = ((j['lyricsSize'] as num?)?.toDouble() ?? lyricsSize).clamp(lyricsMin, lyricsMax);
+      lyricsAlignLeft = j['lyricsLeft'] == true;
     } catch (_) {}
   }
 
-  Future<void> update({AppThemeMode? mode, ColorSource? source, Color? seed, PlayerBackground? background}) async {
+  Future<void> update({
+    AppThemeMode? mode,
+    ColorSource? source,
+    Color? seed,
+    PlayerBackground? background,
+    double? lyricsSize,
+    bool? lyricsAlignLeft,
+  }) async {
+    if (lyricsSize != null) this.lyricsSize = lyricsSize.clamp(lyricsMin, lyricsMax);
+    this.lyricsAlignLeft = lyricsAlignLeft ?? this.lyricsAlignLeft;
     this.mode = mode ?? this.mode;
     this.source = source ?? this.source;
     this.seed = seed ?? this.seed;
@@ -80,6 +96,8 @@ class Appearance extends ChangeNotifier {
         'source': this.source.name,
         'seed': this.seed.toARGB32(),
         'background': this.background.name,
+        'lyricsSize': this.lyricsSize,
+        'lyricsLeft': this.lyricsAlignLeft,
       }));
     } catch (_) {}
   }

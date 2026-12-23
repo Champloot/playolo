@@ -65,6 +65,32 @@ class AppearanceScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+              header('Текст песни (караоке)'),
+              ListTile(
+                title: const Text('Размер текста'),
+                trailing: Text('${a.lyricsSize.round()}'),
+              ),
+              Slider(
+                value: a.lyricsSize,
+                min: Appearance.lyricsMin,
+                max: Appearance.lyricsMax,
+                divisions: ((Appearance.lyricsMax - Appearance.lyricsMin) / 2).round(),
+                label: '${a.lyricsSize.round()}',
+                onChanged: (v) => a.update(lyricsSize: v),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Остаться одной — моя печаль',
+                  textAlign: a.lyricsAlignLeft ? TextAlign.left : TextAlign.center,
+                  style: TextStyle(fontSize: a.lyricsSize, fontWeight: FontWeight.w800, height: 1.18, letterSpacing: -0.4),
+                ),
+              ),
+              SwitchListTile(
+                value: a.lyricsAlignLeft,
+                onChanged: (v) => a.update(lyricsAlignLeft: v),
+                title: const Text('Выравнивать по левому краю'),
+              ),
               header('Фон экрана плеера'),
               RadioGroup<PlayerBackground>(
                 groupValue: a.background,

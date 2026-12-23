@@ -1,19 +1,16 @@
-import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/lrc.dart';
 import '../core/tags/tag_io.dart';
-import '../data/appearance.dart';
-import '../data/cover_cache.dart';
 import '../data/track.dart';
 import '../services.dart';
+import 'lyrics_view.dart';
 import 'queue_screen.dart';
 import 'tag_editor_screen.dart';
 import 'widgets/cover_image.dart';
+import 'widgets/player_background.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({super.key});
@@ -53,7 +50,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         return Stack(
           children: [
             // Отдельный слой: размытие не пересчитывается при каждом тике позиции.
-            Positioned.fill(child: RepaintBoundary(child: _PlayerBackground(track: t))),
+            Positioned.fill(child: RepaintBoundary(child: PlayerBackdrop(track: t))),
             Scaffold(
               backgroundColor: Colors.transparent,
               appBar: AppBar(
@@ -87,8 +84,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     children: [
                       Expanded(
                         child: _showLyrics
-                            ? _LyricsView(
+                            ? LyricsView(
                                 lyrics: _lyrics,
+                                onExpand: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const FullscreenLyricsScreen()),
+                                ),
                                 onAdd: () async {
                                   await Navigator.push(
                                     context,
@@ -173,222 +174,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           ],
         );
       },
-    );
-  }
-}
-
-/// Фон экрана плеера по настройке: размытая обложка, градиент или однотонный.
-class _PlayerBackground extends StatefulWidget {
-  final Track track;
-  const _PlayerBackground({required this.track});
-
-  @override
-  State<_PlayerBackground> createState() => _PlayerBackgroundState();
-}
-
-class _PlayerBackgroundState extends State<_PlayerBackground> {
-  String? _cover;
-  String? _key;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  @override
-  void didUpdateWidget(_PlayerBackground old) {
-    super.didUpdateWidget(old);
-    if (old.track.path != widget.track.path || old.track.modified != widget.track.modified) _load();
-  }
-
-  void _load() {
-    final t = widget.track;
-    final key = '${t.path}|${t.modified}';
-    _key = key;
-    CoverCache.instance.pathFor(t).then((p) {
-      if (mounted && _key == key) setState(() => _cover = p);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: Services.appearance,
-      builder: (context, _) {
-        final bg = Services.appearance.background;
-        Widget child;
-        if (bg == PlayerBackground.blur && _cover != null) {
-          child = Stack(
-            fit: StackFit.expand,
-            children: [
-              // Размываем маленькую копию — дёшево и без «ступенек».
-              ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(sigmaX: 40, sigmaY: 40, tileMode: TileMode.decal),
-                child: Image.file(File(_cover!), fit: BoxFit.cover, cacheWidth: 96, gaplessPlayback: true),
-              ),
-              ColoredBox(color: cs.surface.withValues(alpha: 0.55)),
-            ],
-          );
-        } else if (bg == PlayerBackground.plain) {
-          child = ColoredBox(color: cs.surface);
-        } else {
-          child = DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [cs.primaryContainer, cs.surface, cs.surface],
-                stops: const [0, 0.65, 1],
-              ),
-            ),
-          );
-        }
-        return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 500),
-          child: KeyedSubtree(key: ValueKey('$bg|$_cover|${cs.primary.toARGB32()}'), child: child),
-        );
-      },
-    );
-  }
-}
-
-class _LyricsView extends StatelessWidget {
-  final String? lyrics;
-  final VoidCallback onAdd;
-  const _LyricsView({required this.lyrics, required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    if (lyrics == null || lyrics!.trim().isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('У этого трека нет текста'),
-            const SizedBox(height: 12),
-            FilledButton.tonalIcon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.content_paste),
-              label: const Text('Вставить текст'),
-            ),
-          ],
-        ),
-      );
-    }
-    if (Lrc.isSynced(lyrics)) return _SyncedLyrics(text: lyrics!);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: SelectableText(
-        lyrics!,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.6),
-      ),
-    );
-  }
-}
-
-/// Караоке-режим: текущая строка подсвечена и держится в верхней трети экрана,
-/// тап по строке — перемотка к ней. Если пользователь сам листает, автопрокрутка
-/// на несколько секунд отключается.
-class _SyncedLyrics extends StatefulWidget {
-  final String text;
-  const _SyncedLyrics({required this.text});
-
-  @override
-  State<_SyncedLyrics> createState() => _SyncedLyricsState();
-}
-
-class _SyncedLyricsState extends State<_SyncedLyrics> {
-  late List<LrcLine> _lines = Lrc.parse(widget.text);
-  late List<GlobalKey> _keys = List.generate(_lines.length, (_) => GlobalKey());
-  int _current = -2;
-  DateTime _userScrolledAt = DateTime(0);
-
-  @override
-  void didUpdateWidget(_SyncedLyrics old) {
-    super.didUpdateWidget(old);
-    if (old.text != widget.text) {
-      _lines = Lrc.parse(widget.text);
-      _keys = List.generate(_lines.length, (_) => GlobalKey());
-      _current = -2;
-    }
-  }
-
-  void _follow(int idx) {
-    if (idx == _current) return;
-    _current = idx;
-    if (DateTime.now().difference(_userScrolledAt) < const Duration(seconds: 4)) return;
-    final i = idx < 0 ? 0 : idx;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = _keys[i].currentContext;
-      if (ctx != null) {
-        Scrollable.ensureVisible(
-          ctx,
-          alignment: 0.35,
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Services.player.player;
-    final cs = Theme.of(context).colorScheme;
-    final base = Theme.of(context).textTheme.titleMedium!;
-    return NotificationListener<ScrollStartNotification>(
-      // Только настоящий жест пальцем: у автопрокрутки dragDetails == null.
-      onNotification: (n) {
-        if (n.dragDetails != null) _userScrolledAt = DateTime.now();
-        return false;
-      },
-      child: StreamBuilder<Duration>(
-        stream: p.positionStream,
-        builder: (context, snap) {
-          final idx = Lrc.indexAt(_lines, snap.data ?? Duration.zero);
-          _follow(idx);
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 120),
-            child: Column(
-              children: [
-                for (var i = 0; i < _lines.length; i++)
-                  InkWell(
-                    key: _keys[i],
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => p.seek(_lines[i].time),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 20),
-                      // Размер и жирность у всех строк одинаковые — текущая выделяется только
-                      // цветом и лёгким увеличением без перерасчёта раскладки (нет «прыжков»).
-                      child: AnimatedScale(
-                        scale: i == idx ? 1.04 : 1.0,
-                        duration: const Duration(milliseconds: 250),
-                        child: AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 250),
-                          textAlign: TextAlign.center,
-                          style: base.copyWith(
-                            height: 1.4,
-                            fontWeight: FontWeight.w600,
-                            color: i == idx
-                                ? cs.primary
-                                : cs.onSurfaceVariant.withValues(alpha: i < idx ? 0.45 : 0.75),
-                          ),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: Text(_lines[i].text.isEmpty ? '♪' : _lines[i].text, textAlign: TextAlign.center),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }
