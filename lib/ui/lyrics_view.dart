@@ -54,7 +54,7 @@ class LyricsView extends StatelessWidget {
             child: SelectableText(
               lyrics!,
               textAlign: align,
-              style: lyricsStyle(context, size).copyWith(height: 1.1 + a.lyricsGap * 0.3),
+              style: lyricsStyle(context, size).copyWith(height: 1.1 + a.lyricsGap * 0.2),
             ),
           ),
         );

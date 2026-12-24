@@ -57,8 +57,8 @@ class Appearance extends ChangeNotifier {
   bool lyricsAlignLeft = false;
 
   /// Отступ между строками караоке в долях размера шрифта.
-  static const gapMin = 0.4, gapMax = 2.4;
-  double lyricsGap = 1.3;
+  static const gapMin = 0.4, gapMax = 3.6;
+  double lyricsGap = 2.0;
 
   /// Схемы из обложки текущего трека (светлая, тёмная), если удалось вычислить.
   (ColorScheme, ColorScheme)? coverSchemes;
@@ -76,7 +76,9 @@ class Appearance extends ChangeNotifier {
       seed = Color(j['seed'] as int? ?? defaultSeed.toARGB32());
       lyricsSize = ((j['lyricsSize'] as num?)?.toDouble() ?? lyricsSize).clamp(lyricsMin, lyricsMax);
       lyricsAlignLeft = j['lyricsLeft'] == true;
-      lyricsGap = ((j['lyricsGap'] as num?)?.toDouble() ?? lyricsGap).clamp(gapMin, gapMax);
+      final gap = (j['lyricsGap'] as num?)?.toDouble();
+      // 1.3 — прежнее значение по умолчанию (build 21): заменяем новым.
+      if (gap != null && gap != 1.3) lyricsGap = gap.clamp(gapMin, gapMax);
     } catch (_) {}
   }
 

@@ -83,7 +83,7 @@ class AppearanceScreen extends StatelessWidget {
                 value: a.lyricsGap,
                 min: Appearance.gapMin,
                 max: Appearance.gapMax,
-                divisions: 20,
+                divisions: 32,
                 onChanged: (v) => a.update(lyricsGap: v),
               ),
               Padding(
