@@ -56,6 +56,10 @@ class Appearance extends ChangeNotifier {
   double lyricsSize = 26;
   bool lyricsAlignLeft = false;
 
+  /// Отступ между строками караоке в долях размера шрифта.
+  static const gapMin = 0.4, gapMax = 2.4;
+  double lyricsGap = 1.3;
+
   /// Схемы из обложки текущего трека (светлая, тёмная), если удалось вычислить.
   (ColorScheme, ColorScheme)? coverSchemes;
   final _coverCache = <String, (ColorScheme, ColorScheme)?>{};
@@ -72,6 +76,7 @@ class Appearance extends ChangeNotifier {
       seed = Color(j['seed'] as int? ?? defaultSeed.toARGB32());
       lyricsSize = ((j['lyricsSize'] as num?)?.toDouble() ?? lyricsSize).clamp(lyricsMin, lyricsMax);
       lyricsAlignLeft = j['lyricsLeft'] == true;
+      lyricsGap = ((j['lyricsGap'] as num?)?.toDouble() ?? lyricsGap).clamp(gapMin, gapMax);
     } catch (_) {}
   }
 
@@ -82,7 +87,9 @@ class Appearance extends ChangeNotifier {
     PlayerBackground? background,
     double? lyricsSize,
     bool? lyricsAlignLeft,
-  }) async {
+    double? lyricsGap,
+  }) {
+    if (lyricsGap != null) this.lyricsGap = lyricsGap.clamp(gapMin, gapMax);
     if (lyricsSize != null) this.lyricsSize = lyricsSize.clamp(lyricsMin, lyricsMax);
     this.lyricsAlignLeft = lyricsAlignLeft ?? this.lyricsAlignLeft;
     this.mode = mode ?? this.mode;
@@ -90,15 +97,26 @@ class Appearance extends ChangeNotifier {
     this.seed = seed ?? this.seed;
     this.background = background ?? this.background;
     notifyListeners();
+    return _saving = _saving.then((_) => _save());
+  }
+
+  /// Записи идут строго по одной и через временный файл: ползунок вызывает
+  /// update() десятки раз подряд, параллельная запись портила настройки.
+  Future<void> _saving = Future.value();
+
+  Future<void> _save() async {
     try {
-      await _file.writeAsString(jsonEncode({
-        'mode': this.mode.name,
-        'source': this.source.name,
-        'seed': this.seed.toARGB32(),
-        'background': this.background.name,
-        'lyricsSize': this.lyricsSize,
-        'lyricsLeft': this.lyricsAlignLeft,
+      final tmp = File('${_file.path}.tmp');
+      await tmp.writeAsString(flush: true, jsonEncode({
+        'mode': mode.name,
+        'source': source.name,
+        'seed': seed.toARGB32(),
+        'background': background.name,
+        'lyricsSize': lyricsSize,
+        'lyricsLeft': lyricsAlignLeft,
+        'lyricsGap': lyricsGap,
       }));
+      await tmp.rename(_file.path);
     } catch (_) {}
   }
 

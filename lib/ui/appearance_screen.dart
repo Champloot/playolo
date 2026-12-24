@@ -78,12 +78,34 @@ class AppearanceScreen extends StatelessWidget {
                 label: '${a.lyricsSize.round()}',
                 onChanged: (v) => a.update(lyricsSize: v),
               ),
+              const ListTile(title: Text('Интервал между строками')),
+              Slider(
+                value: a.lyricsGap,
+                min: Appearance.gapMin,
+                max: Appearance.gapMax,
+                divisions: 20,
+                onChanged: (v) => a.update(lyricsGap: v),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Остаться одной — моя печаль',
-                  textAlign: a.lyricsAlignLeft ? TextAlign.left : TextAlign.center,
-                  style: TextStyle(fontSize: a.lyricsSize, fontWeight: FontWeight.w800, height: 1.18, letterSpacing: -0.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, line) in const ['Текущая строка', 'Следующая строка'].indexed) ...[
+                      if (i > 0) SizedBox(height: a.lyricsSize * a.lyricsGap),
+                      Text(
+                        line,
+                        textAlign: a.lyricsAlignLeft ? TextAlign.left : TextAlign.center,
+                        style: TextStyle(
+                          fontSize: a.lyricsSize,
+                          fontWeight: FontWeight.w800,
+                          height: 1.18,
+                          letterSpacing: -0.4,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: i == 0 ? 1 : 0.32),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               SwitchListTile(

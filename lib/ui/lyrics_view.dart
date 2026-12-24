@@ -45,7 +45,7 @@ class LyricsView extends StatelessWidget {
         final size = fullscreen ? a.lyricsSize * 1.3 : a.lyricsSize;
         final align = a.lyricsAlignLeft ? TextAlign.left : TextAlign.center;
         if (Lrc.isSynced(lyrics)) {
-          return SyncedLyrics(text: lyrics!, fontSize: size, align: align, anchor: fullscreen ? 0.3 : 0.35);
+          return SyncedLyrics(text: lyrics!, fontSize: size, align: align, gap: a.lyricsGap, anchor: fullscreen ? 0.3 : 0.35);
         }
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 4),
@@ -54,7 +54,7 @@ class LyricsView extends StatelessWidget {
             child: SelectableText(
               lyrics!,
               textAlign: align,
-              style: lyricsStyle(context, size * 0.75).copyWith(color: Theme.of(context).colorScheme.onSurface),
+              style: lyricsStyle(context, size).copyWith(height: 1.1 + a.lyricsGap * 0.3),
             ),
           ),
         );
@@ -94,7 +94,17 @@ class SyncedLyrics extends StatefulWidget {
   final double fontSize;
   final TextAlign align;
   final double anchor;
-  const SyncedLyrics({super.key, required this.text, required this.fontSize, required this.align, this.anchor = 0.35});
+
+  /// Отступ между строками в долях размера шрифта.
+  final double gap;
+  const SyncedLyrics({
+    super.key,
+    required this.text,
+    required this.fontSize,
+    required this.align,
+    required this.gap,
+    this.anchor = 0.35,
+  });
 
   @override
   State<SyncedLyrics> createState() => _SyncedLyricsState();
@@ -113,7 +123,7 @@ class _SyncedLyricsState extends State<SyncedLyrics> {
       _lines = Lrc.parse(widget.text);
       _keys = List.generate(_lines.length, (_) => GlobalKey());
       _current = -2;
-    } else if (old.fontSize != widget.fontSize || old.align != widget.align) {
+    } else if (old.fontSize != widget.fontSize || old.align != widget.align || old.gap != widget.gap) {
       // Размер поменялся — заново поставить текущую строку на место.
       final c = _current;
       _current = -2;
@@ -163,7 +173,7 @@ class _SyncedLyricsState extends State<SyncedLyrics> {
                     borderRadius: BorderRadius.circular(12),
                     onTap: () => p.seek(_lines[i].time),
                     child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: widget.fontSize * 0.35, horizontal: 8),
+                      padding: EdgeInsets.symmetric(vertical: widget.fontSize * widget.gap / 2, horizontal: 8),
                       // Размер у всех строк одинаковый — раскладка не прыгает,
                       // текущая выделяется яркостью.
                       child: AnimatedDefaultTextStyle(
