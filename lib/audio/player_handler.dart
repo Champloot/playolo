@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../data/cover_cache.dart';
 import '../data/playback_speeds.dart';
+import '../data/playlists.dart';
 import '../data/track.dart';
 
 /// Воспроизведение: just_audio + audio_service (фон, уведомление,
@@ -21,6 +22,9 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final current = ValueNotifier<Track?>(null);
 
   final PlaybackSpeeds _speeds;
+
+  /// Плейлист, из которого запущена очередь (null — альбом, папка и т. д.).
+  Playlist? playlist;
 
   PlayerHandler(this._speeds) {
     player.playbackEventStream.listen(_broadcast, onError: (_) {});
@@ -40,7 +44,8 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   // ------------------------------------------------------------ управление
 
-  Future<void> playTracks(List<Track> list, int index, {bool shuffle = false}) async {
+  Future<void> playTracks(List<Track> list, int index, {bool shuffle = false, Playlist? playlist}) async {
+    this.playlist = playlist;
     _tracks
       ..clear()
       ..addAll(list);
@@ -55,6 +60,9 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       await player.setShuffleModeEnabled(true);
       await player.seek(Duration.zero, index: player.effectiveIndices.first);
     }
+    // Тот же трек мог играть и раньше — тогда _onIndex скорость не обновит.
+    final cur = current.value;
+    if (cur != null) await _applySpeed(cur);
     await player.play();
   }
 
@@ -141,10 +149,25 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         AudioServiceRepeatMode.none => LoopMode.off,
       });
 
-  /// Меняет скорость и запоминает её для альбома/папки текущего трека.
+  Future<void> _applySpeed(Track t) async {
+    final speed = _speeds.of(t, playlist: playlist);
+    if (player.speed != speed) await player.setSpeed(speed);
+  }
+
+  double playlistSpeed(Playlist pl) => _speeds.ofPlaylist(pl) ?? 1.0;
+
+  /// Скорость плейлиста из его меню; если он сейчас играет — применяется сразу.
+  Future<void> setPlaylistSpeed(Playlist pl, double speed) async {
+    final v = speed.clamp(PlaybackSpeeds.min, PlaybackSpeeds.max);
+    unawaited(_speeds.setPlaylist(pl, v));
+    if (playlist?.id == pl.id) await player.setSpeed(v);
+  }
+
+  /// Меняет скорость и запоминает её для плейлиста либо альбома/папки.
   Future<void> changeSpeed(double speed) async {
     final v = speed.clamp(PlaybackSpeeds.min, PlaybackSpeeds.max);
-    final t = current.value;
+    final t = current.value, pl = playlist;
+    if (pl != null) return setPlaylistSpeed(pl, v);
     if (t != null) unawaited(_speeds.set(t, v));
     await player.setSpeed(v);
   }
@@ -179,8 +202,7 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final t = _tracks[i];
     if (identical(current.value, t)) return;
     current.value = t;
-    final speed = _speeds.of(t);
-    if (player.speed != speed) unawaited(player.setSpeed(speed));
+    unawaited(_applySpeed(t));
     mediaItem.add(_item(t));
     final art = await _artFor(t);
     // Пока искали обложку, трек мог смениться.

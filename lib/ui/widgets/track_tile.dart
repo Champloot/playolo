@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/playlists.dart';
 import '../../data/track.dart';
 import '../../services.dart';
 import '../tag_editor_screen.dart';
@@ -16,6 +17,9 @@ class TrackTile extends StatelessWidget {
   final (String, VoidCallback)? extraAction;
   final Widget? leading;
 
+  /// Плейлист, из которого показан список: у него своя скорость.
+  final Playlist? playlist;
+
   const TrackTile({
     super.key,
     required this.track,
@@ -23,6 +27,7 @@ class TrackTile extends StatelessWidget {
     required this.index,
     this.extraAction,
     this.leading,
+    this.playlist,
   });
 
   @override
@@ -39,7 +44,7 @@ class TrackTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: playing ? TextStyle(color: cs.primary, fontWeight: FontWeight.w600) : null),
           subtitle: Text(track.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          onTap: () => Services.player.playTracks(list, index),
+          onTap: () => Services.player.playTracks(list, index, playlist: playlist),
           onLongPress: () => showTrackActions(context, track, extraAction: extraAction),
           trailing: IconButton(
             icon: const Icon(Icons.more_vert),

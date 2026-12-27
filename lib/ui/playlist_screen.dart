@@ -6,6 +6,7 @@ import '../services.dart';
 import 'bulk_edit_screen.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/playlist_picker.dart';
+import 'widgets/speed_button.dart';
 import 'widgets/track_tile.dart';
 
 class PlaylistScreen extends StatelessWidget {
@@ -35,11 +36,13 @@ class PlaylistScreen extends StatelessWidget {
             actions: [
               IconButton(
                 icon: const Icon(Icons.shuffle),
-                onPressed: tracks.isEmpty ? null : () => Services.player.playTracks(tracks, 0, shuffle: true),
+                onPressed: tracks.isEmpty ? null : () => Services.player.playTracks(tracks, 0, shuffle: true, playlist: playlist),
               ),
               PopupMenuButton<String>(
                 onSelected: (v) async {
                   switch (v) {
+                    case 'speed':
+                      await showPlaylistSpeed(context, playlist);
                     case 'sort_number' || 'sort_title' || 'sort_file':
                       final cmp = switch (v) {
                         'sort_number' => Track.byNumber,
@@ -81,6 +84,7 @@ class PlaylistScreen extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'speed', child: Text('Скорость плейлиста')),
                   PopupMenuItem(value: 'sort_number', child: Text('Упорядочить по номеру трека')),
                   PopupMenuItem(value: 'sort_title', child: Text('Упорядочить по названию')),
                   PopupMenuItem(value: 'sort_file', child: Text('Упорядочить по имени файла')),
@@ -101,6 +105,7 @@ class PlaylistScreen extends StatelessWidget {
                     key: ValueKey('${playlist.paths[idx[i]]}#${idx[i]}'),
                     track: tracks[i],
                     list: tracks,
+                    playlist: playlist,
                     index: i,
                     extraAction: ('Убрать из плейлиста', () => pls.removeAt(playlist, idx[i])),
                   ),

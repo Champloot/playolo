@@ -4,10 +4,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'playlists.dart';
 import 'track.dart';
 
-/// Скорость воспроизведения, запомненная отдельно для альбома (аудиокниги),
-/// а у треков без альбома — для папки. Обычная музыка остаётся на 1×.
+/// Запомненная скорость воспроизведения. Если играет плейлист — у него своя;
+/// иначе она хранится для альбома, а у треков без альбома — для папки.
 class PlaybackSpeeds {
   static const min = 0.5, max = 3.0;
 
@@ -30,7 +31,17 @@ class PlaybackSpeeds {
   static String scopeLabel(Track t) =>
       t.tags.album != null ? 'альбома «${t.album}»' : 'папки «${p.basename(t.folder)}»';
 
-  double of(Track t) => _speeds[_key(t)] ?? 1.0;
+  /// Скорость плейлиста важнее; если она не задана — альбома/папки.
+  double of(Track t, {Playlist? playlist}) =>
+      (playlist == null ? null : ofPlaylist(playlist)) ?? _speeds[_key(t)] ?? 1.0;
+
+  double? ofPlaylist(Playlist pl) => _speeds['playlist:${pl.id}'];
+
+  /// 1× сохраняем явно, чтобы у плейлиста она перекрывала скорость альбома.
+  Future<void> setPlaylist(Playlist pl, double speed) {
+    _speeds['playlist:${pl.id}'] = speed;
+    return _saving = _saving.then((_) => _save());
+  }
 
   Future<void> set(Track t, double speed) {
     if (speed == 1.0) {
