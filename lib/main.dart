@@ -30,6 +30,7 @@ Future<void> main() async {
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.champloot.playolo.playback',
       androidNotificationChannelName: 'Воспроизведение',
+      androidNotificationIcon: 'drawable/ic_stat_playolo',
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
     ),
