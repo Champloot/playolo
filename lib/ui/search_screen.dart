@@ -69,7 +69,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 title: Text(al.title),
                 subtitle: Text(al.artist),
                 onTap: () => openList(context, al.title,
-                    () => Services.library.albums['${al.artist}\u0000${al.title}']?.tracks ?? [], album: true),
+                    () => Services.library.albums['${al.artist}\u0000${al.title}']?.tracks ?? [],
+                    album: true, origin: 'album:${al.artist}\u0000${al.title}'),
               ),
           ],
           if (_r.tracks.isNotEmpty) ...[

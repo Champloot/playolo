@@ -9,6 +9,7 @@ import 'data/appearance.dart';
 import 'data/library.dart';
 import 'data/playback_speeds.dart';
 import 'data/playlists.dart';
+import 'data/resume_store.dart';
 import 'services.dart';
 import 'ui/home_screen.dart';
 import 'ui/permission_gate.dart';
@@ -19,12 +20,13 @@ Future<void> main() async {
   final playlists = Playlists();
   final appearance = Appearance();
   final speeds = PlaybackSpeeds();
-  await Future.wait([library.init(), playlists.init(), appearance.init(), speeds.init()]);
+  final resume = ResumeStore();
+  await Future.wait([library.init(), playlists.init(), appearance.init(), speeds.init(), resume.init()]);
   Services.appearance = appearance;
   Services.library = library;
   Services.playlists = playlists;
   Services.player = await AudioService.init(
-    builder: () => PlayerHandler(speeds),
+    builder: () => PlayerHandler(speeds, resume),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.champloot.playolo.playback',
       androidNotificationChannelName: 'Воспроизведение',
@@ -40,6 +42,7 @@ Future<void> main() async {
     themeDebounce = Timer(const Duration(milliseconds: 700),
         () => appearance.trackChanged(Services.player.current.value));
   });
+  unawaited(Services.player.restore(library.byPath, playlists.items));
   runApp(const PlayoloApp());
 }
 

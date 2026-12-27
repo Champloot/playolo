@@ -124,10 +124,10 @@ class _TracksTab extends StatelessWidget {
   }
 }
 
-void openList(BuildContext context, String title, List<Track> Function() source, {bool album = false}) {
+void openList(BuildContext context, String title, List<Track> Function() source, {bool album = false, String? origin}) {
   Navigator.push(
     context,
-    MaterialPageRoute(builder: (_) => TrackListScreen(title: title, source: source, albumView: album)),
+    MaterialPageRoute(builder: (_) => TrackListScreen(title: title, source: source, albumView: album, origin: origin)),
   );
 }
 
@@ -173,7 +173,8 @@ class _AlbumsTab extends StatelessWidget {
         final cover = a.tracks.firstWhere((t) => t.tags.hasCover, orElse: () => a.tracks.first);
         return InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => openList(context, a.title, () => Services.library.albums[key]?.tracks ?? [], album: true),
+          onTap: () => openList(context, a.title, () => Services.library.albums[key]?.tracks ?? [],
+              album: true, origin: 'album:$key'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -227,7 +228,8 @@ class _FoldersTab extends StatelessWidget {
           title: Text(p.basename(e.key)),
           subtitle: Text('${e.value.length} • ${e.key.replaceFirst('/storage/emulated/0', '')}',
               maxLines: 1, overflow: TextOverflow.ellipsis),
-          onTap: () => openList(context, p.basename(e.key), () => Services.library.byFolder[e.key] ?? []),
+          onTap: () => openList(context, p.basename(e.key), () => Services.library.byFolder[e.key] ?? [],
+              origin: 'folder:${e.key}'),
         );
       },
     );

@@ -20,6 +20,9 @@ class TrackTile extends StatelessWidget {
   /// Плейлист, из которого показан список: у него своя скорость.
   final Playlist? playlist;
 
+  /// Ключ источника для закладки «Продолжить».
+  final String? origin;
+
   const TrackTile({
     super.key,
     required this.track,
@@ -28,6 +31,7 @@ class TrackTile extends StatelessWidget {
     this.extraAction,
     this.leading,
     this.playlist,
+    this.origin,
   });
 
   @override
@@ -44,7 +48,7 @@ class TrackTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: playing ? TextStyle(color: cs.primary, fontWeight: FontWeight.w600) : null),
           subtitle: Text(track.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          onTap: () => Services.player.playTracks(list, index, playlist: playlist),
+          onTap: () => Services.player.playTracks(list, index, playlist: playlist, origin: origin),
           onLongPress: () => showTrackActions(context, track, extraAction: extraAction),
           trailing: IconButton(
             icon: const Icon(Icons.more_vert),

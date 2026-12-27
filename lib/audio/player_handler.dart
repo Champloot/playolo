@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 import '../data/cover_cache.dart';
 import '../data/playback_speeds.dart';
 import '../data/playlists.dart';
+import '../data/resume_store.dart';
 import '../data/track.dart';
 
 /// Воспроизведение: just_audio + audio_service (фон, уведомление,
@@ -26,7 +27,22 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Плейлист, из которого запущена очередь (null — альбом, папка и т. д.).
   Playlist? playlist;
 
-  PlayerHandler(this._speeds) {
+  /// Ключ источника очереди для закладки (`playlist:…`, `album:…`, `folder:…`).
+  String? origin;
+
+  final ResumeStore resume;
+
+  /// До этого момента закладку не трогаем: случайный тап по другой главе
+  /// не должен стереть место остановки.
+  DateTime _markAfter = DateTime(0);
+
+  PlayerHandler(this._speeds, this.resume) {
+    Timer.periodic(const Duration(seconds: 5), (_) {
+      if (player.playing) _savePosition();
+    });
+    player.playingStream.listen((on) {
+      if (!on) _savePosition();
+    });
     player.playbackEventStream.listen(_broadcast, onError: (_) {});
     player.playingStream.listen((_) => _broadcast(player.playbackEvent));
     player.shuffleModeEnabledStream.listen((_) => _broadcast(player.playbackEvent));
@@ -36,16 +52,63 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     player.sequenceStateStream.listen((s) => _onIndex(s.currentIndex));
     player.processingStateStream.listen((s) {
       if (s == ProcessingState.completed) {
-        player.pause();
-        player.seek(Duration.zero, index: 0);
+        _finished();
       }
     });
   }
 
+  Future<void> _finished() async {
+    final o = origin;
+    await player.pause();
+    await player.seek(Duration.zero, index: 0);
+    if (o != null) resume.clearMark(o);
+    if (_tracks.isNotEmpty) resume.savePosition(Bookmark(_tracks.first.path, Duration.zero));
+  }
+
+  void _savePosition() {
+    final t = current.value;
+    if (t == null || player.processingState != ProcessingState.ready) return;
+    // При перемешивании порядок случайный — закладка для него не имеет смысла.
+    final keep = !player.shuffleModeEnabled && DateTime.now().isAfter(_markAfter);
+    resume.savePosition(Bookmark(t.path, player.position), origin: keep ? origin : null);
+  }
+
+  /// При запуске приложения: вернуть последнюю очередь на паузе в том же месте.
+  Future<void> restore(Track? Function(String path) byPath, List<Playlist> playlists) async {
+    final list = resume.queue.map(byPath).whereType<Track>().toList();
+    final last = resume.last;
+    if (list.isEmpty || last == null || _tracks.isNotEmpty) return;
+    final i = list.indexWhere((t) => t.path == last.path);
+    if (i < 0) return;
+    origin = resume.origin;
+    playlist = playlists.where((pl) => pl.origin == origin).firstOrNull;
+    _tracks.addAll(list);
+    _publishQueue();
+    try {
+      await player.setAudioSources(
+        list.map((t) => AudioSource.file(t.path, tag: t.path)).toList(),
+        initialIndex: i,
+        initialPosition: last.position,
+      );
+    } catch (_) {
+      // Файл недоступен или пользователь уже включил другое.
+    }
+  }
+
   // ------------------------------------------------------------ управление
 
-  Future<void> playTracks(List<Track> list, int index, {bool shuffle = false, Playlist? playlist}) async {
+  Future<void> playTracks(
+    List<Track> list,
+    int index, {
+    bool shuffle = false,
+    Playlist? playlist,
+    String? origin,
+    Duration position = Duration.zero,
+  }) async {
+    _savePosition(); // место в том, что играло до этого
     this.playlist = playlist;
+    this.origin = origin ?? playlist?.origin;
+    _markAfter = DateTime.now().add(const Duration(seconds: 10));
     _tracks
       ..clear()
       ..addAll(list);
@@ -54,6 +117,7 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await player.setAudioSources(
       list.map((t) => AudioSource.file(t.path, tag: t.path)).toList(),
       initialIndex: shuffle ? null : index,
+      initialPosition: position,
     );
     if (shuffle) {
       await player.shuffle();
@@ -192,7 +256,10 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         artUri: art,
       );
 
-  void _publishQueue() => queue.add(_tracks.map(_item).toList());
+  void _publishQueue() {
+    queue.add(_tracks.map(_item).toList());
+    resume.saveQueue(_tracks.map((t) => t.path).toList(), origin);
+  }
 
   Future<void> _onIndex(int? i) async {
     if (i == null || i < 0 || i >= _tracks.length) {

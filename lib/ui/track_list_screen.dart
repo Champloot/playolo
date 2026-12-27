@@ -5,6 +5,7 @@ import '../services.dart';
 import 'bulk_edit_screen.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/playlist_picker.dart';
+import 'widgets/resume_tile.dart';
 import 'widgets/track_tile.dart';
 
 enum TrackSort {
@@ -23,7 +24,10 @@ class TrackListScreen extends StatefulWidget {
   final List<Track> Function() source;
   final bool albumView;
 
-  const TrackListScreen({super.key, required this.title, required this.source, this.albumView = false});
+  /// Ключ закладки «Продолжить»; null — закладки у списка нет.
+  final String? origin;
+
+  const TrackListScreen({super.key, required this.title, required this.source, this.albumView = false, this.origin});
 
   @override
   State<TrackListScreen> createState() => _TrackListScreenState();
@@ -62,16 +66,16 @@ class _TrackListScreenState extends State<TrackListScreen> {
               IconButton(
                 icon: const Icon(Icons.shuffle),
                 tooltip: 'Перемешать',
-                onPressed: tracks.isEmpty ? null : () => Services.player.playTracks(tracks, 0, shuffle: true),
+                onPressed: tracks.isEmpty
+                    ? null
+                    : () => Services.player.playTracks(tracks, 0, shuffle: true, origin: widget.origin),
               ),
               PopupMenuButton<TrackSort>(
                 icon: const Icon(Icons.sort),
                 tooltip: 'Сортировка',
                 initialValue: _sort,
                 onSelected: (v) => setState(() => _sort = v),
-                itemBuilder: (_) => [
-                  for (final v in TrackSort.values) PopupMenuItem(value: v, child: Text(v.label)),
-                ],
+                itemBuilder: (_) => [for (final v in TrackSort.values) PopupMenuItem(value: v, child: Text(v.label))],
               ),
               PopupMenuButton<String>(
                 onSelected: (v) {
@@ -94,19 +98,24 @@ class _TrackListScreenState extends State<TrackListScreen> {
               ),
             ],
           ),
-          body: ListView.builder(
-            itemCount: tracks.length,
-            itemBuilder: (_, i) => TrackTile(
-              track: tracks[i],
-              list: tracks,
-              index: i,
-              leading: albumView
-                  ? SizedBox(
-                      width: 40,
-                      child: Center(child: Text(tracks[i].tags.trackNo?.toString() ?? '–')),
-                    )
-                  : null,
-            ),
+          body: Column(
+            children: [
+              if (widget.origin != null) ResumeTile(origin: widget.origin!, tracks: tracks),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: tracks.length,
+                  itemBuilder: (_, i) => TrackTile(
+                    origin: widget.origin,
+                    track: tracks[i],
+                    list: tracks,
+                    index: i,
+                    leading: albumView
+                        ? SizedBox(width: 40, child: Center(child: Text(tracks[i].tags.trackNo?.toString() ?? '–')))
+                        : null,
+                  ),
+                ),
+              ),
+            ],
           ),
           bottomNavigationBar: const MiniPlayer(),
         );

@@ -6,6 +6,7 @@ import '../services.dart';
 import 'bulk_edit_screen.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/playlist_picker.dart';
+import 'widgets/resume_tile.dart';
 import 'widgets/speed_button.dart';
 import 'widgets/track_tile.dart';
 
@@ -36,7 +37,9 @@ class PlaylistScreen extends StatelessWidget {
             actions: [
               IconButton(
                 icon: const Icon(Icons.shuffle),
-                onPressed: tracks.isEmpty ? null : () => Services.player.playTracks(tracks, 0, shuffle: true, playlist: playlist),
+                onPressed: tracks.isEmpty
+                    ? null
+                    : () => Services.player.playTracks(tracks, 0, shuffle: true, playlist: playlist),
               ),
               PopupMenuButton<String>(
                 onSelected: (v) async {
@@ -98,17 +101,24 @@ class PlaylistScreen extends StatelessWidget {
           ),
           body: tracks.isEmpty
               ? const Center(child: Text('Пусто. Добавляй треки через меню «⋮» у трека.'))
-              : ReorderableListView.builder(
-                  itemCount: tracks.length,
-                  onReorderItem: (from, to) => pls.move(playlist, idx[from], idx[to]),
-                  itemBuilder: (_, i) => TrackTile(
-                    key: ValueKey('${playlist.paths[idx[i]]}#${idx[i]}'),
-                    track: tracks[i],
-                    list: tracks,
-                    playlist: playlist,
-                    index: i,
-                    extraAction: ('Убрать из плейлиста', () => pls.removeAt(playlist, idx[i])),
-                  ),
+              : Column(
+                  children: [
+                    ResumeTile(origin: playlist.origin, tracks: tracks, playlist: playlist),
+                    Expanded(
+                      child: ReorderableListView.builder(
+                        itemCount: tracks.length,
+                        onReorderItem: (from, to) => pls.move(playlist, idx[from], idx[to]),
+                        itemBuilder: (_, i) => TrackTile(
+                          key: ValueKey('${playlist.paths[idx[i]]}#${idx[i]}'),
+                          track: tracks[i],
+                          list: tracks,
+                          playlist: playlist,
+                          index: i,
+                          extraAction: ('Убрать из плейлиста', () => pls.removeAt(playlist, idx[i])),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
           bottomNavigationBar: const MiniPlayer(),
         );

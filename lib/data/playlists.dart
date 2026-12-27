@@ -11,6 +11,9 @@ class Playlist {
   final List<String> paths;
   Playlist(this.id, this.name, this.paths);
 
+  /// Ключ источника для закладки «Продолжить».
+  String get origin => 'playlist:$id';
+
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'paths': paths};
   factory Playlist.fromJson(Map<String, dynamic> j) =>
       Playlist(j['id'] as String, j['name'] as String, (j['paths'] as List).cast<String>());
