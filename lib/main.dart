@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'audio/player_handler.dart';
 import 'data/appearance.dart';
 import 'data/library.dart';
+import 'data/playback_speeds.dart';
 import 'data/playlists.dart';
 import 'services.dart';
 import 'ui/home_screen.dart';
@@ -17,12 +18,13 @@ Future<void> main() async {
   final library = Library();
   final playlists = Playlists();
   final appearance = Appearance();
-  await Future.wait([library.init(), playlists.init(), appearance.init()]);
+  final speeds = PlaybackSpeeds();
+  await Future.wait([library.init(), playlists.init(), appearance.init(), speeds.init()]);
   Services.appearance = appearance;
   Services.library = library;
   Services.playlists = playlists;
   Services.player = await AudioService.init(
-    builder: PlayerHandler.new,
+    builder: () => PlayerHandler(speeds),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.champloot.playolo.playback',
       androidNotificationChannelName: 'Воспроизведение',

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../data/cover_cache.dart';
+import '../data/playback_speeds.dart';
 import '../data/track.dart';
 
 /// Воспроизведение: just_audio + audio_service (фон, уведомление,
@@ -19,11 +20,13 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   /// Текущий трек для UI.
   final current = ValueNotifier<Track?>(null);
 
+  final PlaybackSpeeds _speeds;
 
-  PlayerHandler() {
+  PlayerHandler(this._speeds) {
     player.playbackEventStream.listen(_broadcast, onError: (_) {});
     player.playingStream.listen((_) => _broadcast(player.playbackEvent));
     player.shuffleModeEnabledStream.listen((_) => _broadcast(player.playbackEvent));
+    player.speedStream.listen((_) => _broadcast(player.playbackEvent));
     player.loopModeStream.listen((_) => _broadcast(player.playbackEvent));
     // sequenceState, а не currentIndex: индекс может не поменяться при смене списка.
     player.sequenceStateStream.listen((s) => _onIndex(s.currentIndex));
@@ -138,6 +141,14 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         AudioServiceRepeatMode.none => LoopMode.off,
       });
 
+  /// Меняет скорость и запоминает её для альбома/папки текущего трека.
+  Future<void> changeSpeed(double speed) async {
+    final v = speed.clamp(PlaybackSpeeds.min, PlaybackSpeeds.max);
+    final t = current.value;
+    if (t != null) unawaited(_speeds.set(t, v));
+    await player.setSpeed(v);
+  }
+
   Future<void> toggleShuffle() =>
       setShuffleMode(player.shuffleModeEnabled ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all);
 
@@ -168,6 +179,8 @@ class PlayerHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final t = _tracks[i];
     if (identical(current.value, t)) return;
     current.value = t;
+    final speed = _speeds.of(t);
+    if (player.speed != speed) unawaited(player.setSpeed(speed));
     mediaItem.add(_item(t));
     final art = await _artFor(t);
     // Пока искали обложку, трек мог смениться.

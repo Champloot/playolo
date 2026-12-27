@@ -1,4 +1,3 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +10,7 @@ import 'queue_screen.dart';
 import 'tag_editor_screen.dart';
 import 'widgets/cover_image.dart';
 import 'widgets/player_background.dart';
+import 'widgets/speed_button.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({super.key});
@@ -50,7 +50,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         return Stack(
           children: [
             // Отдельный слой: размытие не пересчитывается при каждом тике позиции.
-            Positioned.fill(child: RepaintBoundary(child: PlayerBackdrop(track: t))),
+            Positioned.fill(
+              child: RepaintBoundary(child: PlayerBackdrop(track: t)),
+            ),
             Scaffold(
               backgroundColor: Colors.transparent,
               appBar: AppBar(
@@ -222,6 +224,7 @@ class _SeekState extends State<_Seek> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(_fmt(Duration(milliseconds: value.round()))),
+                  const SpeedButton(),
                   Text(_fmt(dur)),
                 ],
               ),
